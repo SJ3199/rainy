@@ -1495,10 +1495,10 @@ function renderChat(d){
   const hasOlder=chatHasOlderByKey[diaryKey]!==undefined?chatHasOlderByKey[diaryKey]:!!d.hasOlder;
   const pullHtml=hasOlder?`<div class="pull-load" id="pullLoad"><span class="pull-spin"></span><span class="pull-text">下拉加载上一周</span></div>`
     :(d.windowFrom&&from<d.windowFrom?`<div class="pull-load" id="pullLoad"><span class="pull-text">已经是最早的记录啦</span></div>`:'');
-  const dates=[...new Set([...d.meals.map(m=>m.date),...d.weights.map(w=>w.date),...(d.messages||[]).filter(x=>x.kind==='text'||x.kind==='chat').map(x=>shDateTime(x.created_at).date)])].filter(x=>x>=from).sort();
+  const dates=[...new Set([...d.meals.map(m=>m.date),...d.weights.filter(w=>w.source==='chat').map(w=>w.date),...(d.messages||[]).filter(x=>x.kind==='text'||x.kind==='chat').map(x=>shDateTime(x.created_at).date)])].filter(x=>x>=from).sort();
   if(!dates.length){$('#view').innerHTML=pullHtml+`<div class="emptycard"><b>还没有记录</b><p>拍一张吃的发给我，或者发一句今早的体重，我就开始陪你记啦。</p></div>`;return}
   $('#view').innerHTML=pullHtml+dates.map(date=>{
-    const w=d.weights.find(x=>x.date===date);
+    const w=d.weights.find(x=>x.date===date&&x.source==='chat');
     const label=date===todayStr()?'今天':date;
     return `<div class="daylabel">${label}</div>
     ${w?`<div class="msg me" data-pair="weight:${date}"${readOnly()?'':' data-swipe="1"'}><div class="bubble">今早 ${w.kg.toFixed(1)}kg${readOnly()?'':`<div class="meta"><span style="cursor:pointer" onclick="delPair('weight','${date}',this)">删除</span></div>`}</div></div>
@@ -1507,7 +1507,7 @@ function renderChat(d){
       /* 严格按记录时间旧上新下：餐用 date+time，消息转上海时间；
          同分钟以原始顺序为序，typing/分析回复在 mealHTML 内紧跟该餐 */
       const ev=[...ms.map((m,i)=>({t:`${m.date} ${m.time||'00:00'}`,i,h:mealHTML(d,m,m.status!=='pending'||m===lastPending)})),
-        ...(d.messages||[]).filter(x=>((x.role==='user'&&x.kind==='chat')||((x.author==='agent'||x.author==='rainy')&&x.kind==='text'&&x.content))&&shDateTime(x.created_at).date===date)
+        ...(d.messages||[]).filter(x=>((x.role==='user'&&x.kind==='chat')||((x.author==='agent'||x.author==='rainy')&&x.kind==='text'&&x.content&&!/^\d{4}-\d{2}-\d{2}$/.test(x.ref_id||'')))&&shDateTime(x.created_at).date===date)
           .map((x,i)=>{const lt=shDateTime(x.created_at);
             if(x.role==='user'){const answered=(d.messages||[]).some(a=>a.role==='agent'&&a.ref_id===x.id);
               const fresh=Date.now()-new Date(x.created_at).getTime()<180000;
@@ -1545,7 +1545,7 @@ async function sendTextInner(text){
   }
   const wm=text.match(/^(\d{2,3}(?:\.\d+)?)\s*(kg|公斤|千克|斤)?$/i);
   if(wm&&wm[2]&&+wm[1]>20&&+wm[1]<300){
-    await saveWeight(wm[2]==='斤'?+wm[1]/2:+wm[1]);return;
+    await saveWeight(wm[2]==='斤'?+wm[1]/2:+wm[1],null,'chat');return;
   }
   if(wm&&!wm[2]&&+wm[1]>20&&+wm[1]<300){confirmPureNumber(+wm[1],text);return}
   if(looksLikeMealText(text))await sendMealText(text);
@@ -1616,7 +1616,7 @@ function confirmPureNumber(kg,text){
     :`你发了一个数字 ${kg.toFixed(1)}，是${dayLabel}的体重吗？`;
   openSheet(`<h2>确认一下</h2><p class="sub" style="font-size:16px;line-height:1.7">${hint}</p>
   <div style="height:14px"></div>
-  <button class="btn" style="width:100%" onclick="closeSheet();saveWeight(${kg})">是，记为${dayLabel}体重</button>
+  <button class="btn" style="width:100%" onclick="closeSheet();saveWeight(${kg},null,'chat')">是，记为${dayLabel}体重</button>
   <div style="height:10px"></div>
   <button class="btn ghost" style="width:100%" onclick="closeSheet();sendMealText(pendingPureText)">不是，当食物记录发</button>`);
 }
@@ -1697,9 +1697,9 @@ function askWeight(){
   <div style="height:16px"></div><button class="btn" style="width:100%" onclick="saveWeight(parseFloat(document.getElementById('wkg').value),todayStr())">记下</button>`);
   setTimeout(()=>document.getElementById('wkg')?.focus(),60);
 }
-async function saveWeight(kg,date){
+async function saveWeight(kg,date,source){
   if(!(kg>20&&kg<300)){toast('体重数字不对');return}
-  await api('/api/weights',{method:'POST',body:JSON.stringify({date:date||recordDate(),kg})});
+  await api('/api/weights',{method:'POST',body:JSON.stringify({date:date||recordDate(),kg,source:source||'web'})});
   closeSheet();await loadState();
 }
 async function cycleType(id){
@@ -1982,7 +1982,7 @@ function renderHistory(d){
     <div class="daylabel">${calDay}${w?' · '+w.kg.toFixed(1)+'kg':''}</div>
     ${calLoadingDay===calDay?'<div class="pull-load loading"><span class="pull-spin"></span><span class="pull-text">正在加载这一天…</span></div>':''}
     ${(()=>{const ev=[...dayMeals(d,calDay).map((m,i)=>({t:m.time||'00:00',i,h:mealHTML(d,m,true,true)})),
-      ...(d.messages||[]).filter(x=>((x.role==='user'&&x.kind==='chat')||((x.author==='agent'||x.author==='rainy')&&x.kind==='text'&&x.content))&&shDateTime(x.created_at).date===calDay)
+      ...(d.messages||[]).filter(x=>((x.role==='user'&&x.kind==='chat')||((x.author==='agent'||x.author==='rainy')&&x.kind==='text'&&x.content&&!/^\d{4}-\d{2}-\d{2}$/.test(x.ref_id||'')))&&shDateTime(x.created_at).date===calDay)
         .map((x,i)=>{const lt=shDateTime(x.created_at);
           if(x.role==='user'){const linkedMeal=((d.messages||[]).find(a=>a.kind==='meal-chat'&&a.content===x.id)||{}).ref_id;
             return{t:lt.time,i:10000+i,h:`<div class="msg me" data-pair="chat:${x.id}"${linkedMeal?` data-pair-also="meal:${linkedMeal}"`:''}${readOnly()?'':' data-swipe="1"'}><div class="bubble">${esc(x.content)}<div class="meta"><span>${lt.time}</span>${readOnly()?'':`<span style="cursor:pointer" onclick="delPair('chat','${x.id}',this)">删除</span>`}</div></div></div>`}}
