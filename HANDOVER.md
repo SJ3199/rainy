@@ -108,3 +108,4 @@ Rainy 分析热量营养并回一条分析卡，或自由聊天陪伴；数据�
 - 部署：Worker wrangler deploy + Git push SJ3199/rainy main（EdgeOne 自动部署，build.sh 素材从 Worker 回源拉取）。SW 缓存 rainy-edgeone-v3。
 
 - 注册三项可跳过（2026-12-25）：当前/目标体重、每日热量每步有「先跳过，直接进入」，空填发送也跳过；已填的保留，未填为 null，之后设置里填。后端 Worker 58fff37c，Git 99d9fef，SW rainy-edgeone-v5。
+- 新老用户进入（2026-12-25）：新名字→「嗨，名字！我是 Rainy！/请输入密码」→输密码即建号（没输密码退出不存）→Rainy 欢迎语→收集三项（可跳过，/api/onboarding 保存）；老用户输密码直接进主页。SW rainy-edgeone-v7。

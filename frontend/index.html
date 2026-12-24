@@ -1069,7 +1069,7 @@ function gatePasswordStep(){
 }
 function gateAsk(){
   $('#gateCard').innerHTML=`${gateSent(gateName)}
-    ${gateLeft(`嗨，${esc(gateName)}！我是 Rainy。给自己设一个密码吧，下次用它进入，要记住哦。`)}
+    ${gateLeft(`嗨，${esc(gateName)}！我是 Rainy！<br>请输入密码`)}
     ${gateInput('newpin','password','设置密码','gateNext')}
     <div class="gate-consent">
       <details><summary class="sub" style="cursor:pointer;font-weight:700">隐私说明（点开看）</summary>
@@ -1083,7 +1083,31 @@ async function gateNext(){
   if(!v){$('#cerr').textContent='先设置一个密码哦';return}
   if(v.length<4){$('#cerr').textContent='密码至少 4 位';return}
   if(!$('#consent').checked){$('#cerr').textContent='勾选同意隐私说明才能开始';return}
-  gateData={pin:v};gateCurrentStep();
+  /* 输密码即建号：建号成功才出现欢迎语，再收集三项；没输密码退出不存任何信息 */
+  const name=gateName;
+  $('#cerr').textContent='正在为你建号…';
+  try{
+    if(window.__logoutP)await window.__logoutP;
+    const d=await api('/api/identities',{method:'POST',body:JSON.stringify({
+      nickname:name,pin:v,birthYear:null,consent:true,
+      currentKg:null,targetKg:null,kcalTarget:null})});
+    gateData={pin:v,created:true,state:d};
+    gateWelcomeStep();
+  }catch(e){
+    if(/已经有人用了/.test(e.message)){
+      try{const d=await api('/api/identities',{timeout:12000});identities=d.identities;identitiesLoaded=true;
+        const f=identities.find(u=>u.nickname===name);if(f)selIdentity=f.id}catch(_){}
+      gatePasswordStep();$('#err').textContent='这个名字已经注册啦，输入密码进入';return}
+    $('#cerr').textContent=e.message}
+}
+function gateWelcomeStep(){
+  $('#gateCard').innerHTML=`${gateSent(gateName)}
+    ${gateLeft(`欢迎来到 Rainy，${esc(gateName)}！<br>以后吃东西、称体重，发给我就好，我来帮你记。`)}
+    ${gateLeft('先告诉我，你现在多少千克？')}
+    ${gateInput('gateCur','number','如 62.5','gateCurrentNext')}
+    <button class="gate-skip" onclick="gateSkip()">先跳过，直接进入</button>
+    <div class="gate-err" id="err"></div>`;
+  setTimeout(()=>$('#gateCur')?.focus(),80);
 }
 function gateKg(v){const n=parseFloat(v);return n>25&&n<300?Math.round(n*10)/10:null}
 function gateSkip(){gateFinish(null)} /* 三项可空着一键跳过，之后设置里填 */
@@ -1145,19 +1169,15 @@ function gateKcalCustom(){
   gateFinish(n);
 }
 async function gateFinish(kcal){
-  const name=gateName;
+  /* 账号已在输密码时建好，这里只保存收集到的三项（可跳过）再进首页 */
   gateData.kcalTarget=kcal||null;
+  const payload={currentKg:gateData.currentKg||null,targetKg:gateData.targetKg||null,kcalTarget:kcal||null};
   enterHomeOptimistic();
   try{
-    if(window.__logoutP)await window.__logoutP;finishEnter(await api('/api/identities',{method:'POST',body:JSON.stringify({
-      nickname:name,pin:gateData.pin,birthYear:null,consent:true,
-      currentKg:gateData.currentKg||null,targetKg:gateData.targetKg||null,kcalTarget:kcal||null})}));
-  }catch(e){S=null;renderGate();gateName=name;
-    if(/已经有人用了/.test(e.message)){
-      try{const d=await api('/api/identities',{timeout:12000});identities=d.identities;identitiesLoaded=true;
-        const f=identities.find(u=>u.nickname===name);if(f)selIdentity=f.id}catch(_){}
-      gatePasswordStep();$('#err').textContent='这个名字已经注册啦，输入密码进入';return}
-    (gateData.currentKg&&gateData.targetKg?gateKcalStep:gateCurrentStep)();$('#err').textContent=e.message}
+    if(payload.currentKg||payload.targetKg||payload.kcalTarget)
+      await api('/api/onboarding',{method:'POST',body:JSON.stringify(payload)});
+    finishEnter();
+  }catch(e){toast('三项没存上，之后在设置里填也行');finishEnter()}
 }
 function enterHomeOptimistic(){
   /* 实时跳转：先进入主页，登录校验与数据加载在后台完成，不等网络 */
