@@ -113,3 +113,4 @@ Rainy 分析热量营养并回一条分析卡，或自由聊天陪伴；数据�
 - 对话窗口加载（2026-12-25）：初始 state 只下发最近 7 天餐食/对话 + 每日汇总 dailyTotals + hasOlder，登录量不随年数增长；对话顶部重拉下拉 80px（转圈跟手、松开触发）加载上一周并保持阅读位置，日历点某天按需加载当天完整聊天，数据页老日期点开加载明细，趋势/日历圆点用每日汇总。接口 `GET /api/range?from&to&owner`（≤31 天，配对只读可看）、`GET /api/version` 轮询轻量签名。照片懒加载。SW rainy-edgeone-v9。
 - 体重显示规则（2026-12-25）：其他页面添加体重（source=web）只存数据，对话不显示、不回复；对话里发体重（source=chat）才显示一对且只回一条模板话，不再触发 relay 评论（旧评论 ref_id 为日期，前端过滤）。SW rainy-edgeone-v10。
 - 字号滑杆（2026-12-25）：设置最下面横向四档 小12.5/标准14/大16/特大19（19 为原最大），默认标准 14，全站 font-size 等比例缩放（>22px 大数字减幅），选择存 localStorage rainy-font-step。SW rainy-edgeone-v11。
+- 字号默认改大档 16（2026-12-25，存储键 rainy-font-step-v2）；主页已吃/已减与体重页顶部粘土数字统一放大 44->54px（所有档位一致，不随字号缩放）。SW rainy-edgeone-v12。
