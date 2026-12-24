@@ -21,8 +21,8 @@ cp "$SRC/index.html" dist/index.html
   printf '%s\n' /assets/05f5dc15efc8.webp /assets/080cd9132352.webp \
     /assets/6d9ded24b63f.webp /assets/4b77c6864725.mp4 /assets/a85038a50796.webm \
     /assets/e621e0a466e8.webp /assets/7faaae1df292.webp \
-    /assets/pwa/favicon-64.png /assets/pwa/icon-192.png /assets/pwa/icon-512.png \
-    /assets/pwa/icon-maskable-512.png /assets/pwa/apple-touch-icon.png \
+    /assets/pwa/rainy-v6-favicon-64.png /assets/pwa/rainy-v6-icon-192.png /assets/pwa/rainy-v6-icon-512.png \
+    /assets/pwa/rainy-v6-icon-maskable-512.png /assets/pwa/rainy-v6-apple-touch-icon.png \
     /assets/pwa/scene-blur.webp
 } | sort -u | while read -r a; do
   mkdir -p "dist$(dirname "$a")"
@@ -46,17 +46,17 @@ s = s.replace("const API_BASE=location.hostname.endsWith('.github.io')?'https://
 s = s.replace("gi.src='https://sj3199.github.io/rainy'+ASSETS.rainyGateHd",
               "gi.src=ASSETS.rainyGateHd")
 s = s.replace("navigator.serviceWorker.register((API_BASE?'sw.js':'/sw.js')+'?v=cache5')",
-              "navigator.serviceWorker.register('/sw.js?v=edgeone15')")
+              "navigator.serviceWorker.register('/sw.js?v=edgeone16')")
 p.write_text(s)
 PY
 
-cat > dist/manifest.webmanifest <<'EOF'
-{"name":"Rainy","short_name":"Rainy","start_url":".","scope":".","display":"standalone","background_color":"#7fdcff","theme_color":"#3ec6f3","icons":[{"src":"/assets/pwa/icon-192.png?v=doubao6","sizes":"192x192","type":"image/png","purpose":"any"},{"src":"/assets/pwa/icon-512.png?v=doubao6","sizes":"512x512","type":"image/png","purpose":"any"},{"src":"/assets/pwa/icon-maskable-512.png?v=doubao6","sizes":"512x512","type":"image/png","purpose":"maskable"}]}
+cat > dist/rainy-v16.webmanifest <<'EOF'
+{"name":"Rainy","short_name":"Rainy","start_url":".","scope":".","display":"standalone","background_color":"#7fdcff","theme_color":"#3ec6f3","icons":[{"src":"/assets/pwa/rainy-v6-icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},{"src":"/assets/pwa/rainy-v6-icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},{"src":"/assets/pwa/rainy-v6-icon-maskable-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}
 EOF
 
 # 同源真缓存 SW：素材 cache-first、导航秒开后台更新、视频 Range 切片；API/照片不进 SW。
 cat > dist/sw.js <<'EOF'
-const CACHE='rainy-edgeone-v15';
+const CACHE='rainy-edgeone-v16';
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil((async()=>{
   const c=await caches.open(CACHE);
   await Promise.allSettled(['/index.html','/assets/05f5dc15efc8.webp','/assets/080cd9132352.webp',
@@ -123,11 +123,11 @@ s = s.replace("const API_BASE='';",
               "const API_BASE=location.hostname.endsWith('.github.io')?'https://rainy.deepeed.dpdns.org':'';")
 s = s.replace("fetch('/api/identities'",
               "fetch((location.hostname.endsWith('.github.io')?'https://rainy.deepeed.dpdns.org':'')+'/api/identities'")
-s = s.replace("navigator.serviceWorker.register('/sw.js?v=edgeone15')",
-              "navigator.serviceWorker.register('sw.js?v=edgeone15')")
+s = s.replace("navigator.serviceWorker.register('/sw.js?v=edgeone16')",
+              "navigator.serviceWorker.register('sw.js?v=edgeone16')")
 s = s.replace('/assets/', 'assets/')
 p.write_text(s)
-m = Path('dist/manifest.webmanifest'); m.write_text(m.read_text().replace('/assets/', 'assets/'))
+m = Path('dist/rainy-v16.webmanifest'); m.write_text(m.read_text().replace('/assets/', 'assets/'))
 w = Path('dist/sw.js'); t = w.read_text()
 t = t.replace("'/index.html'", "'index.html'").replace("'/assets/", "'assets/")
 t = t.replace("u.pathname.startsWith('/assets/')", "u.pathname.includes('/assets/')")
