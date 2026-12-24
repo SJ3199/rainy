@@ -24,3 +24,4 @@ EOF
 ls -la dist dist/assets | head -40
 
 # 前端视觉与 deepeed 保持一致：工作流每次从 Worker 拉最新版
+# 登录占位图为动画干净透明帧
