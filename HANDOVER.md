@@ -116,3 +116,5 @@ Rainy 分析热量营养并回一条分析卡，或自由聊天陪伴；数据�
 - 字号默认改大档 16（2026-12-25，存储键 rainy-font-step-v2）；主页已吃/已减与体重页顶部粘土数字统一放大 44->54px（所有档位一致，不随字号缩放）。SW rainy-edgeone-v12。
 - 设置页间距固定（2026-12-25）：四按钮上方/两行之间/横向之间统一 10px 固定间距，字号滑杆拉动时行间距不随 --font-scale 缩放、不忽细忽宽。SW rainy-edgeone-v13。
 - 桌面图标豆包式（2026-12-25）：白底+中间天蓝圆圈，Rainy 头多露、脖子肩膀露一点、头宽超出圆圈一点。SW rainy-edgeone-v14。
+
+- 图标 v6 换新文件名 rainy-v6-* + manifest 改名 rainy-v16.webmanifest 强刷缓存（SW ignoreSearch 使 ?v= 无效），SW v16。
