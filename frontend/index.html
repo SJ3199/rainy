@@ -648,6 +648,10 @@ background:linear-gradient(180deg,#fff,#e3f4fd);color:var(--sea-d);
 font-size:16px;font-weight:900;box-shadow:0 4px 0 #9fd9f5,inset 0 3px 0 #fff;
 transition:transform .32s cubic-bezier(.34,1.9,.4,1)}
 .gate-chip:active{transform:translateY(3px) scale(.96)}
+.gate-skip{display:block;margin:14px auto 0;border:0;cursor:pointer;border-radius:999px;
+padding:11px 22px;background:rgba(255,253,244,.92);color:var(--sea-d);font-size:15px;font-weight:900;
+box-shadow:0 4px 0 rgba(11,111,180,.22),inset 0 3px 0 #fff;transition:transform .32s cubic-bezier(.34,1.9,.4,1)}
+.gate-skip:active{transform:translateY(3px) scale(.96)}
 .gate-chip.rec{background:linear-gradient(180deg,#ffb199,#ff7a59);color:#fff;
 box-shadow:0 4px 0 #d6532f,inset 0 3px 0 rgba(255,255,255,.55)}
 /* 空状态统一卡：一处只说一件事，不和背景文字叠 */
@@ -1082,14 +1086,17 @@ async function gateNext(){
   gateData={pin:v};gateCurrentStep();
 }
 function gateKg(v){const n=parseFloat(v);return n>25&&n<300?Math.round(n*10)/10:null}
+function gateSkip(){gateFinish(null)} /* 三项可空着一键跳过，之后设置里填 */
 function gateCurrentStep(){
   $('#gateCard').innerHTML=`${gateSent(gateName)}
     ${gateLeft(`嗨，${esc(gateName)}！先告诉我，你现在多少千克？`)}
     ${gateInput('gateCur','number','如 62.5','gateCurrentNext')}
+    <button class="gate-skip" onclick="gateSkip()">先跳过，直接进入</button>
     <div class="gate-err" id="err"></div>`;
   setTimeout(()=>$('#gateCur')?.focus(),80);
 }
 function gateCurrentNext(){
+  if(!$('#gateCur').value.trim()){gateSkip();return}
   const kg=gateKg($('#gateCur').value);
   if(!kg){$('#err').textContent='填一下现在的体重哦，如 62.5';return}
   gateData.currentKg=kg;gateTargetStep();
@@ -1098,10 +1105,12 @@ function gateTargetStep(){
   $('#gateCard').innerHTML=`${gateSent('现在 '+gateData.currentKg.toFixed(1)+' 千克')}
     ${gateLeft('想慢慢变到多少千克呢？和现在一样也可以。')}
     ${gateInput('gateTgt','number','如 55','gateTargetNext')}
+    <button class="gate-skip" onclick="gateSkip()">先跳过，直接进入</button>
     <div class="gate-err" id="err"></div>`;
   setTimeout(()=>$('#gateTgt')?.focus(),80);
 }
 function gateTargetNext(){
+  if(!$('#gateTgt').value.trim()){gateSkip();return}
   const kg=gateKg($('#gateTgt').value);
   if(!kg){$('#err').textContent='填一下目标体重哦，如 55';return}
   gateData.targetKg=kg;gateKcalStep();
@@ -1126,27 +1135,29 @@ function gateKcalStep(){
       <button class="gate-chip" onclick="gateFinish(${r.hi})">${r.hi}</button>
     </div>
     ${gateInput('gateKcal','number','或自己填','gateKcalCustom')}
+    <button class="gate-skip" onclick="gateSkip()">先跳过，直接进入</button>
     <div class="gate-err" id="err"></div>`;
 }
 function gateKcalCustom(){
+  if(!$('#gateKcal').value.trim()){gateSkip();return}
   const n=Math.round(parseFloat($('#gateKcal').value));
   if(!(n>=1200&&n<=4000)){$('#err').textContent='每日热量在 1200–4000 千卡之间哦';return}
   gateFinish(n);
 }
 async function gateFinish(kcal){
   const name=gateName;
-  gateData.kcalTarget=kcal;
+  gateData.kcalTarget=kcal||null;
   enterHomeOptimistic();
   try{
     if(window.__logoutP)await window.__logoutP;finishEnter(await api('/api/identities',{method:'POST',body:JSON.stringify({
       nickname:name,pin:gateData.pin,birthYear:null,consent:true,
-      currentKg:gateData.currentKg,targetKg:gateData.targetKg,kcalTarget:kcal})}));
+      currentKg:gateData.currentKg||null,targetKg:gateData.targetKg||null,kcalTarget:kcal||null})}));
   }catch(e){S=null;renderGate();gateName=name;
     if(/已经有人用了/.test(e.message)){
       try{const d=await api('/api/identities',{timeout:12000});identities=d.identities;identitiesLoaded=true;
         const f=identities.find(u=>u.nickname===name);if(f)selIdentity=f.id}catch(_){}
       gatePasswordStep();$('#err').textContent='这个名字已经注册啦，输入密码进入';return}
-    gateKcalStep();$('#err').textContent=e.message}
+    (gateData.currentKg&&gateData.targetKg?gateKcalStep:gateCurrentStep)();$('#err').textContent=e.message}
 }
 function enterHomeOptimistic(){
   /* 实时跳转：先进入主页，登录校验与数据加载在后台完成，不等网络 */
