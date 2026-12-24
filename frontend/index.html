@@ -829,6 +829,10 @@ body[data-view="home"] .homebg{background-image:url(/assets/e621e0a466e8.webp);b
 #view{overflow-x:hidden}
 .msg[data-swipe],.foodrow[data-swipe]{touch-action:pan-y;will-change:transform}
 .msg img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
+.pull-load{display:flex;align-items:center;justify-content:center;gap:8px;height:34px;overflow:hidden;color:#5d7d92;font-size:13px;font-weight:700;opacity:.85}
+.pull-spin{width:18px;height:18px;border-radius:50%;flex:none;border:3px solid rgba(21,153,220,.25);border-top-color:#1599dc}
+.pull-load.loading .pull-spin{animation:pullspin .7s linear infinite}
+@keyframes pullspin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
@@ -1212,17 +1216,25 @@ async function login(){
   catch(e){S=null;renderGate();gateName=name;selIdentity=id;gatePasswordStep();
     $('#err').textContent=e.message}
 }
-function applyState(d){S=d;restoreFailed();mergeOptimistic();persistFailed();render();try{const s=JSON.stringify(S);if(s.length<1500000)localStorage.setItem('rainy-state-v1',s)}catch(e){}if(typeof stateSig==='function')chatSig=stateSig();
+function preserveOlder(oldS,newS){if(!oldS||!newS)return;const pairs=[[oldS.own,newS.own]];for(const sh of newS.shared||[]){const o=(oldS.shared||[]).find(x=>x.pairingId===sh.pairingId);if(o)pairs.push([o,sh])}for(const [o,n] of pairs){if(!o||!n||!n.windowFrom)continue;const tomb=window.__deletedPairIds||new Set();const mealIds=new Set(n.meals.map(m=>m.id));for(const m of o.meals)if(m.date<n.windowFrom&&!mealIds.has(m.id)&&!tomb.has('meal:'+m.id))n.meals.push(m);n.meals.sort((a,b)=>`${a.date} ${a.time||''}`<`${b.date} ${b.time||''}`?-1:1);const msgIds=new Set((n.messages||[]).map(x=>x.id));n.messages=n.messages||[];for(const x of o.messages||[])if(String(x.created_at)<n.windowFrom&&!msgIds.has(x.id)&&!tomb.has('chat:'+x.id))n.messages.push(x);n.messages.sort((a,b)=>a.created_at<b.created_at?-1:1)}}
+function applyState(d){const oldS=S;S=d;if(oldS&&oldS.me&&d.me&&oldS.me.id!==d.me.id){for(const k in chatFromByKey)delete chatFromByKey[k];for(const k in chatHasOlderByKey)delete chatHasOlderByKey[k];if(typeof lastVersion!=='undefined')lastVersion=null}preserveOlder(oldS,S);restoreFailed();mergeOptimistic();persistFailed();render();try{const s=JSON.stringify(S);if(s.length<1500000)localStorage.setItem('rainy-state-v1',s)}catch(e){}if(typeof stateSig==='function')chatSig=stateSig();
   const pair=new URLSearchParams(location.search).get('pair');
   if(pair){history.replaceState({},'',location.pathname);redeemPair(pair)}
 }
-async function loadState(){applyState(await api('/api/state'));return;
+async function loadState(){applyState(await api('/api/state'));const cf=chatFromByKey[diaryKey],d=diary();if(cf&&d&&d.windowFrom&&cf<d.windowFrom&&!window.__refreshingOlder){window.__refreshingOlder=true;try{const r=await fetchRange(cf,addDaysStr(d.windowFrom,-1));chatHasOlderByKey[diaryKey]=r.hasOlder;const v=document.getElementById('view');const top=v?v.scrollTop:null;if(top!=null)window.__keepScrollTop=top;render();setTimeout(()=>{window.__keepScrollTop=null},700)}catch(e){}finally{window.__refreshingOlder=false}}return;
 S=await api('/api/state');restoreFailed();mergeOptimistic();persistFailed();render();try{const s=JSON.stringify(S);if(s.length<1500000)localStorage.setItem('rainy-state-v1',s)}catch(e){}if(typeof stateSig==='function')chatSig=stateSig();
   const pair=new URLSearchParams(location.search).get('pair');
   if(pair){history.replaceState({},'',location.pathname);redeemPair(pair)}
 }
 function dayMeals(d,date){return d.meals.filter(m=>m.date===date)}
-function dayKcal(d,date){return dayMeals(d,date).filter(m=>m.status==='confirmed').reduce((a,m)=>a+m.totals.kcal,0)}
+function dayKcal(d,date){const t=(d.dailyTotals||[]).find(x=>x.date===date);if(t)return t.kcal;return dayMeals(d,date).filter(m=>m.status==='confirmed').reduce((a,m)=>a+m.totals.kcal,0)}
+function addDaysStr(date,n){const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
+const chatFromByKey={},chatHasOlderByKey={};let calLoadingDay='';
+function mergeRangeInto(d,r){const mealIds=new Set(d.meals.map(m=>m.id));for(const m of r.meals)if(!mealIds.has(m.id))d.meals.push(m);d.meals.sort((a,b)=>`${a.date} ${a.time||''}`<`${b.date} ${b.time||''}`?-1:1);const msgIds=new Set((d.messages||[]).map(x=>x.id));d.messages=d.messages||[];for(const x of r.messages)if(!msgIds.has(x.id))d.messages.push(x);d.messages.sort((a,b)=>a.created_at<b.created_at?-1:1)}
+async function fetchRange(from,to){const d=diary();const owner=readOnly()&&d.owner?'&owner='+encodeURIComponent(d.owner.id):'';const r=await api('/api/range?from='+from+'&to='+to+owner);mergeRangeInto(d,r);return r}
+async function loadOlderWeek(){if(window.__loadingOlder)return;const d=diary();const from=chatFromByKey[diaryKey]||d.windowFrom||addDaysStr(todayStr(),-6);const to=addDaysStr(from,-1),newFrom=addDaysStr(from,-7);window.__loadingOlder=true;const el=document.getElementById('pullLoad');if(el){el.classList.add('loading');el.style.height='44px';const t=el.querySelector('.pull-text');if(t)t.textContent='正在加载上一周…'}const v=document.getElementById('view');const oldH=v?v.scrollHeight:0,oldTop=v?v.scrollTop:0;try{const r=await fetchRange(newFrom,to);chatFromByKey[diaryKey]=newFrom;chatHasOlderByKey[diaryKey]=r.hasOlder;render();const nv=document.getElementById('view');if(nv){const keep=oldTop+(nv.scrollHeight-oldH);window.__keepScrollTop=keep;nv.scrollTop=keep;setTimeout(()=>{window.__keepScrollTop=null},700)}}catch(e){toast('加载失败，再拉一次试试');render()}finally{window.__loadingOlder=false}}
+async function selectCalDay(date){calDay=date;const d=diary();const loaded=d.meals.some(m=>m.date===date)||(d.messages||[]).some(x=>shDateTime(x.created_at).date===date);const has=(d.dailyTotals||[]).some(t=>t.date===date)||d.weights.some(w=>w.date===date);if(!loaded&&has&&date<(d.windowFrom||'9999')){calLoadingDay=date;render();try{await fetchRange(date,date)}catch(e){toast('这一天加载失败')}calLoadingDay='';render()}else render()}
+async function loadDayData(date){try{await fetchRange(date,date);render()}catch(e){toast('加载失败，再试一次')}}
 function bottomNavHTML(){
   const item=(v,icon,label,extra='')=>`<button class="topbtn ${extra} ${view===v?'on':''}" onclick="setView('${v}')" aria-label="${label}"><img class="ic" src="${icon}" alt=""></button>`;
   return `<nav class="bottomnav">
@@ -1442,7 +1454,7 @@ function weightReply(d,w){
 function mealHTML(d,m,showReply=true,swipeReply=false){
   const types=['早餐','午餐','加餐','晚餐','夜宵'];
   let h=m.source==='chat'?'':`<div class="msg me" data-pair="meal:${m.id}"${readOnly()?'':' data-swipe="1"'}><div class="bubble">
-    ${m.photoUrl?`<img src="${apiUrl(m.photoUrl)}" alt="食物照片">`:''}
+    ${m.photoUrl?`<img src="${apiUrl(m.photoUrl)}" alt="食物照片" loading="lazy" decoding="async">`:''}
     ${m.text?`<div style="margin-top:${m.photoUrl?8:0}px">${esc(m.text)}</div>`:''}
     <div class="meta"><span>${m.time}</span><span class="mealtype" ${readOnly()?'':`onclick="cycleType('${m.id}')"`}>${m.mealType}</span>
     ${m.status==='pending'?'<span>发送中…</span>':''}${m.status==='failed'?`<span style="color:#d64541;cursor:pointer;font-weight:700" onclick="retryMeal('${m.clientId}')">发送失败 · 点这里重试</span>`:''}
@@ -1478,9 +1490,14 @@ function shDateTime(ts){
   return{date:`${g('year')}-${g('month')}-${g('day')}`,time:`${g('hour')==='24'?'00':g('hour')}:${g('minute')}`};
 }
 function renderChat(d){
-  const dates=[...new Set([...d.meals.map(m=>m.date),...d.weights.map(w=>w.date),...(d.messages||[]).filter(x=>x.kind==='text'||x.kind==='chat').map(x=>shDateTime(x.created_at).date)])].sort();
-  if(!dates.length){$('#view').innerHTML=`<div class="emptycard"><b>还没有记录</b><p>拍一张吃的发给我，或者发一句今早的体重，我就开始陪你记啦。</p></div>`;return}
-  $('#view').innerHTML=dates.map(date=>{
+  const from=chatFromByKey[diaryKey]||d.windowFrom||addDaysStr(todayStr(),-6);
+  chatFromByKey[diaryKey]=from;
+  const hasOlder=chatHasOlderByKey[diaryKey]!==undefined?chatHasOlderByKey[diaryKey]:!!d.hasOlder;
+  const pullHtml=hasOlder?`<div class="pull-load" id="pullLoad"><span class="pull-spin"></span><span class="pull-text">下拉加载上一周</span></div>`
+    :(d.windowFrom&&from<d.windowFrom?`<div class="pull-load" id="pullLoad"><span class="pull-text">已经是最早的记录啦</span></div>`:'');
+  const dates=[...new Set([...d.meals.map(m=>m.date),...d.weights.map(w=>w.date),...(d.messages||[]).filter(x=>x.kind==='text'||x.kind==='chat').map(x=>shDateTime(x.created_at).date)])].filter(x=>x>=from).sort();
+  if(!dates.length){$('#view').innerHTML=pullHtml+`<div class="emptycard"><b>还没有记录</b><p>拍一张吃的发给我，或者发一句今早的体重，我就开始陪你记啦。</p></div>`;return}
+  $('#view').innerHTML=pullHtml+dates.map(date=>{
     const w=d.weights.find(x=>x.date===date);
     const label=date===todayStr()?'今天':date;
     return `<div class="daylabel">${label}</div>
@@ -1692,12 +1709,15 @@ async function cycleType(id){
   await loadState();
 }
 const __deletedClientIds=new Set();window.__deletedClientIds=__deletedClientIds;
+window.__deletedPairIds=window.__deletedPairIds||new Set();
 function pairReplyRows(row){
   const keys=[row.dataset.pair,row.dataset.pairAlso].filter(Boolean);
   return keys.flatMap(k=>[...document.querySelectorAll('[data-pair-reply="'+k+'"]')]).filter(el=>el!==row);
 }
 async function animatePairDelete(row,type,id){
   if(!row||row.dataset.deleting)return;row.dataset.deleting='1';
+  window.__deletedPairIds.add(type+':'+id);
+  if(row.dataset.pairAlso)window.__deletedPairIds.add(row.dataset.pairAlso);
   const replies=pairReplyRows(row),W=window.innerWidth+60;
   window.__pairAnimating=true;
   const fly=(el,x)=>{el.style.transition='transform .26s ease-in,opacity .26s ease-in';
@@ -1784,6 +1804,47 @@ async function delMeal(id){delPair('meal',id,null)}
   };
   document.addEventListener('pointerup',finish);
   document.addEventListener('pointercancel',finish);
+  let pull=null;
+  document.addEventListener('pointerdown',e=>{
+    if(view!=='chat'||window.__loadingOlder)return;
+    const v=document.getElementById('view');
+    if(!v||v.scrollTop>2||!e.target.closest||!e.target.closest('#view'))return;
+    if(e.target.closest('button,input,textarea,select,a'))return;
+    pull={id:e.pointerId,x0:e.clientX,y0:e.clientY,dy:0,active:false};
+  },{passive:true});
+  document.addEventListener('pointermove',e=>{
+    if(!pull||e.pointerId!==pull.id)return;
+    const dx=e.clientX-pull.x0,dy=e.clientY-pull.y0;
+    if(!pull.active){
+      if(dy<12)return;
+      if(Math.abs(dx)>dy){pull=null;return}
+      const v=document.getElementById('view');
+      if(!v||v.scrollTop>2){pull=null;return}
+      pull.active=true;
+    }
+    e.preventDefault();
+    pull.dy=Math.max(0,dy);
+    const el=document.getElementById('pullLoad');
+    if(el){el.style.height=Math.min(64,34+pull.dy*0.45)+'px';
+      el.style.opacity=pull.dy>=80?'1':'.85';
+      const spin=el.querySelector('.pull-spin');
+      if(spin)spin.style.transform='rotate('+(pull.dy*3)+'deg)';
+      const t=el.querySelector('.pull-text');
+      if(t)t.textContent=pull.dy>=80?'松开加载上一周':'下拉加载上一周'}
+  },{passive:false});
+  const pullEnd=e=>{
+    if(!pull||e.pointerId!==pull.id)return;
+    const cur=pull;pull=null;
+    if(!cur.active)return;
+    const el=document.getElementById('pullLoad');
+    if(cur.dy>=80){loadOlderWeek()}
+    else if(el){el.style.transition='height .25s ease';el.style.height='34px';
+      const spin=el.querySelector('.pull-spin');if(spin)spin.style.transform='';
+      const t=el.querySelector('.pull-text');if(t)t.textContent='下拉加载上一周';
+      setTimeout(()=>{el.style.transition=''},270)}
+  };
+  document.addEventListener('pointerup',pullEnd);
+  document.addEventListener('pointercancel',pullEnd);
   document.addEventListener('click',e=>{
     if(window.__swipeJustEnded&&Date.now()-window.__swipeJustEnded<350){
       e.preventDefault();e.stopPropagation();window.__swipeJustEnded=0}
@@ -1905,12 +1966,12 @@ function renderTrend(d){
 function renderHistory(d){
   const [y,mo]=calMonth.split('-').map(Number);
   const first=new Date(y,mo-1,1),startDay=(first.getDay()+6)%7,daysIn=new Date(y,mo,0).getDate();
-  const has=date=>d.meals.some(m=>m.date===date)||d.weights.some(w=>w.date===date);
+  const has=date=>d.meals.some(m=>m.date===date)||d.weights.some(w=>w.date===date)||(d.dailyTotals||[]).some(t=>t.date===date);
   let cells=['一','二','三','四','五','六','日'].map(x=>`<div class="hd">${x}</div>`).join('');
   for(let i=0;i<startDay;i++)cells+='<div></div>';
   for(let day=1;day<=daysIn;day++){
     const date=`${y}-${String(mo).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
-    cells+=`<div class="${date===todayStr()?'today':''} ${date===calDay?'sel':''}" onclick="calDay='${date}';render()">${day}${has(date)?'<div class="dot"></div>':''}</div>`;
+    cells+=`<div class="${date===todayStr()?'today':''} ${date===calDay?'sel':''}" onclick="selectCalDay('${date}')">${day}${has(date)?'<div class="dot"></div>':''}</div>`;
   }
   const w=d.weights.find(x=>x.date===calDay);
   $('#view').innerHTML=`<div class="card" style="margin-top:14px">
@@ -1919,21 +1980,30 @@ function renderHistory(d){
       <button class="btn ghost small" onclick="moveMonth(1)">›</button></div>
     <div class="cal">${cells}</div></div>
     <div class="daylabel">${calDay}${w?' · '+w.kg.toFixed(1)+'kg':''}</div>
-    ${dayMeals(d,calDay).map(m=>mealHTML(d,m,true,true)).join('')||'<div class="emptycard"><b>这天没有记录</b></div>'}`;
+    ${calLoadingDay===calDay?'<div class="pull-load loading"><span class="pull-spin"></span><span class="pull-text">正在加载这一天…</span></div>':''}
+    ${(()=>{const ev=[...dayMeals(d,calDay).map((m,i)=>({t:m.time||'00:00',i,h:mealHTML(d,m,true,true)})),
+      ...(d.messages||[]).filter(x=>((x.role==='user'&&x.kind==='chat')||((x.author==='agent'||x.author==='rainy')&&x.kind==='text'&&x.content))&&shDateTime(x.created_at).date===calDay)
+        .map((x,i)=>{const lt=shDateTime(x.created_at);
+          if(x.role==='user'){const linkedMeal=((d.messages||[]).find(a=>a.kind==='meal-chat'&&a.content===x.id)||{}).ref_id;
+            return{t:lt.time,i:10000+i,h:`<div class="msg me" data-pair="chat:${x.id}"${linkedMeal?` data-pair-also="meal:${linkedMeal}"`:''}${readOnly()?'':' data-swipe="1"'}><div class="bubble">${esc(x.content)}<div class="meta"><span>${lt.time}</span>${readOnly()?'':`<span style="cursor:pointer" onclick="delPair('chat','${x.id}',this)">删除</span>`}</div></div></div>`}}
+          return{t:lt.time,i:10000+i,h:`<div class="msg them"${x.ref_id?` data-pair-reply="${/^\d{4}-\d{2}-\d{2}$/.test(x.ref_id)?'weight':'chat'}:${x.ref_id}"`:''}>${RAINY_SVG}<div class="bubble"><div class="sub">${AGENT_NAME} · AI 助手</div>${esc(x.content)}</div></div>`}})];
+      return ev.sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:a.i-b.i).map(e=>e.h).join('')})()
+      ||(calLoadingDay===calDay?'':'<div class="emptycard"><b>这天没有记录</b></div>')}`;
 }
 function moveMonth(n){const[y,mo]=calMonth.split('-').map(Number);const d=new Date(y,mo-1+n,1);
   calMonth=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render()}
 function renderData(d){
-  const dates=[...new Set(d.meals.map(m=>m.date))].sort().reverse();
+  const dates=[...new Set([...(d.dailyTotals||[]).map(t=>t.date),...d.meals.map(m=>m.date)])].sort().reverse();
   const target=d.settings.kcalTarget||1800,t=todayStr();
   if(!dates.length){$('#view').innerHTML='<div class="emptycard"><b>还没有食物记录</b><p>去和 Rainy 说说今天吃了什么吧。</p></div>';return}
   $('#view').innerHTML=dates.map(date=>{
     const meals=dayMeals(d,date);
     const confirmed=meals.filter(m=>m.status==='confirmed');
-    const total=Math.round(confirmed.reduce((a,m)=>a+(m.totals?.kcal||0),0));
-    const protein=Math.round(confirmed.reduce((a,m)=>a+(m.totals?.protein||0),0));
-    const carbs=Math.round(confirmed.reduce((a,m)=>a+(m.totals?.carbs||0),0));
-    const fat=Math.round(confirmed.reduce((a,m)=>a+(m.totals?.fat||0),0));
+    const tot=(d.dailyTotals||[]).find(x=>x.date===date);
+    const total=tot?tot.kcal:Math.round(confirmed.reduce((a,m)=>a+(m.totals?.kcal||0),0));
+    const protein=tot?tot.protein:Math.round(confirmed.reduce((a,m)=>a+(m.totals?.protein||0),0));
+    const carbs=tot?tot.carbs:Math.round(confirmed.reduce((a,m)=>a+(m.totals?.carbs||0),0));
+    const fat=tot?tot.fat:Math.round(confirmed.reduce((a,m)=>a+(m.totals?.fat||0),0));
     const remain=target-total;
     const label=date===t?'今天':date.slice(5).replace('-','月')+'日';
     const rows=meals.map(m=>{
@@ -1943,12 +2013,13 @@ function renderData(d){
       const kcal=m.status==='pending'?'—':Math.round(m.totals?.kcal||0)+' 千卡';
       return `<div class="foodrow" data-pair="meal:${m.id}"${readOnly()?'':' data-swipe="1"'}><span class="ftime">${m.time} ${m.mealType}</span><span class="fname">${esc(name)}</span>${pend}<span class="fkcal">${kcal}</span></div>`;
     }).join('');
+    const needLoad=tot&&meals.length<tot.count;
     return `<section class="foodday">
       <div class="foodday-head"><span class="foodday-date">${label}</span>
       <span class="foodday-total">${total}<small>千卡</small></span>
       <span class="foodday-remain">${remain>=0?'还能吃 '+remain+' 千卡':'已超出 '+Math.abs(remain)+' 千卡'}</span></div>
       <div class="foodday-macros">蛋白 ${protein}g · 碳水 ${carbs}g · 脂肪 ${fat}g</div>
-      ${rows}</section>`;
+      ${rows}${needLoad?`<div class="foodrow" style="justify-content:center;cursor:pointer;color:#0b6fb4;font-weight:700" onclick="loadDayData('${date}')">加载这一天明细（${tot.count} 餐）</div>`:''}</section>`;
   }).join('');
 }
 function openSheet(html){$('#sheet').innerHTML=html;$('#modal').classList.add('open')}
@@ -2066,11 +2137,24 @@ function logout(){/* 立刻回登录注册页，退出接口后台跑；再次�
 setInterval(()=>{if(S&&document.visibilityState==='visible'&&view!=='chat'&&!window.__pairAnimating)loadState().catch(()=>{})},60000);
 let chatSig='',chatPolling=false;
 function stateSig(){try{const d=diary();return JSON.stringify([d.meals.map(m=>[m.id,m.status,m.comment,(m.items||[]).length]),(d.messages||[]).map(x=>x.id),d.weights.length])}catch(e){return ''}}
-async function pollChat(){if(chatPolling||!S||document.visibilityState!=='visible'||view!=='chat'||window.__pairAnimating)return;chatPolling=true;
-  try{const ns=await api('/api/state');const old=S;S=ns;mergeOptimistic();const sig=stateSig();
+let lastVersion=null;
+async function pollChat(){if(chatPolling||!S||document.visibilityState!=='visible'||view!=='chat'||window.__pairAnimating||window.__loadingOlder)return;chatPolling=true;
+  try{
+    if(!readOnly()){
+      const ver=await api('/api/version');
+      if(ver.v===lastVersion)return;
+      lastVersion=ver.v;
+    }
+    const ns=await api('/api/state');const old=S;S=ns;preserveOlder(old,S);mergeOptimistic();const sig=stateSig();
     if(sig!==chatSig){chatSig=sig;const inp=document.getElementById('msg');const val=inp?inp.value:'';const foc=document.activeElement===inp;
+      const v0=document.getElementById('view');
+      const nearBottom=!v0||v0.scrollHeight-v0.scrollTop-v0.clientHeight<320;
+      const keepTop=v0?v0.scrollTop:null;
+      if(!nearBottom&&keepTop!=null)window.__keepScrollTop=keepTop;
       render();const ni=document.getElementById('msg');if(ni&&val){ni.value=val;document.getElementById('sendBtn')?.classList.toggle('show',true);if(foc)ni.focus()}
-      const v=document.getElementById('view');if(v)requestAnimationFrame(()=>{v.scrollTop=v.scrollHeight});}
+      const v=document.getElementById('view');
+      if(v)requestAnimationFrame(()=>{v.scrollTop=nearBottom?v.scrollHeight:(keepTop??v.scrollTop)});
+      if(!nearBottom)setTimeout(()=>{window.__keepScrollTop=null},700);}
   }catch(e){}finally{chatPolling=false}}
 (function pollLoop(){const waiting=optimisticChats.size>0||[...optimisticMeals.values()].some(m=>m.status==='pending');setTimeout(async()=>{await pollChat();pollLoop()},waiting?350:1000)})();
 const twSeen=new Set(JSON.parse(sessionStorage.getItem('twSeen')||'[]'));
