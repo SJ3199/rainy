@@ -826,6 +826,9 @@ mask-image:linear-gradient(180deg,transparent 0,#000 32px,#000 calc(100% - 10px)
 body[data-view="home"] .homebg{background-image:url(/assets/e621e0a466e8.webp);background-size:cover;background-position:50% 72%}
 /* refresh-bg:end */
 .tdots i{font-style:normal;animation:tblink 1.2s infinite}.tdots i:nth-child(2){animation-delay:.2s}.tdots i:nth-child(3){animation-delay:.4s}@keyframes tblink{0%,60%,100%{opacity:.2}30%{opacity:1}}
+#view{overflow-x:hidden}
+.msg[data-swipe],.foodrow[data-swipe]{touch-action:pan-y;will-change:transform}
+.msg img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
 </style>
 </head>
 <body>
@@ -931,7 +934,9 @@ function markFailed(clientId){const m=optimisticMeals.get(clientId);if(!m)return
 async function postOptimistic(clientId){const m=optimisticMeals.get(clientId);if(!m||m._sending)return;m._sending=true;m.status='pending';render();
   try{let photoDataUrl=m._dataUrl||null;if(!photoDataUrl&&m._file)photoDataUrl=await compress(m._file);
     const res=await api('/api/meals',{method:'POST',body:JSON.stringify({date:m.date,time:m.time,mealType:m.mealType,text:m.text,photoDataUrl,clientId})});
-    if(res&&res.chat)dropOptimistic(clientId);
+    if(window.__deletedClientIds&&window.__deletedClientIds.has(clientId)){optimisticMeals.delete(clientId);
+      if(res&&res.id)await api('/api/pair/'+(res.chat?'chat':'meal')+'/'+res.id,{method:'DELETE'}).catch(()=>{})}
+    else if(res&&res.chat)dropOptimistic(clientId);
     persistFailed();await loadState();
   }catch(e){markFailed(clientId)}}
 function retryMeal(clientId){postOptimistic(clientId)}
@@ -1434,17 +1439,17 @@ function weightReply(d,w){
   if(target&&w.kg<=target)s+='已经到目标啦！';
   return s;
 }
-function mealHTML(d,m,showReply=true){
+function mealHTML(d,m,showReply=true,swipeReply=false){
   const types=['早餐','午餐','加餐','晚餐','夜宵'];
-  let h=m.source==='chat'?'':`<div class="msg me"><div class="bubble">
+  let h=m.source==='chat'?'':`<div class="msg me" data-pair="meal:${m.id}"${readOnly()?'':' data-swipe="1"'}><div class="bubble">
     ${m.photoUrl?`<img src="${apiUrl(m.photoUrl)}" alt="食物照片">`:''}
     ${m.text?`<div style="margin-top:${m.photoUrl?8:0}px">${esc(m.text)}</div>`:''}
     <div class="meta"><span>${m.time}</span><span class="mealtype" ${readOnly()?'':`onclick="cycleType('${m.id}')"`}>${m.mealType}</span>
     ${m.status==='pending'?'<span>发送中…</span>':''}${m.status==='failed'?`<span style="color:#d64541;cursor:pointer;font-weight:700" onclick="retryMeal('${m.clientId}')">发送失败 · 点这里重试</span>`:''}
-    ${readOnly()?'':`<span style="cursor:pointer" onclick="delMeal('${m.id}')">删除</span>`}</div>
+    ${readOnly()?'':`<span style="cursor:pointer" onclick="delPair('meal','${m.id}',this)">删除</span>`}</div>
   </div></div>`;
   if(m.status!=='pending'&&m.status!=='failed'){
-    h+=`<div class="msg them">${RAINY_SVG}<div class="bubble analysis">
+    h+=`<div class="msg them" ${swipeReply&&m.source==='chat'&&!readOnly()?`data-pair="meal:${m.id}" data-swipe="1"`:`data-pair-reply="meal:${m.id}"`}>${RAINY_SVG}<div class="bubble analysis">
       <div class="sub">${AGENT_NAME} · AI 助手</div><div><span class="kcal">${Math.round(m.totals.kcal)}</span> 千卡 ${m.status==='confirmed'?'<span class="pill">已计入</span>':'<span class="pill orange">待确认</span>'}</div>
       <ul>${m.items.map(i=>`<li>${esc(i.name)} ${i.grams?i.grams+'g · ':''}${Math.round(i.kcal)}千卡</li>`).join('')}</ul>
       <div class="sub">蛋白 ${Math.round(m.totals.protein)}g · 碳水 ${Math.round(m.totals.carbs)}g · 脂肪 ${Math.round(m.totals.fat)}g</div>
@@ -1456,7 +1461,7 @@ function mealHTML(d,m,showReply=true){
       </div>`}
     </div></div>`;
   }else if(showReply&&!readOnly()){
-    h+=`<div class="msg them">${RAINY_SVG}<div class="bubble"><span class="typing">正在输入中<span class="tdots"><i>.</i><i>.</i><i>.</i></span></span></div></div>`;
+    h+=`<div class="msg them" data-pair-reply="meal:${m.id}">${RAINY_SVG}<div class="bubble"><span class="typing">正在输入中<span class="tdots"><i>.</i><i>.</i><i>.</i></span></span></div></div>`;
   }
   return h;
 }
@@ -1479,8 +1484,8 @@ function renderChat(d){
     const w=d.weights.find(x=>x.date===date);
     const label=date===todayStr()?'今天':date;
     return `<div class="daylabel">${label}</div>
-    ${w?`<div class="msg me"><div class="bubble">今早 ${w.kg.toFixed(1)}kg</div></div>
-          <div class="msg them">${RAINY_SVG}<div class="bubble">${weightReply(d,w)}</div></div>`:''}
+    ${w?`<div class="msg me" data-pair="weight:${date}"${readOnly()?'':' data-swipe="1"'}><div class="bubble">今早 ${w.kg.toFixed(1)}kg${readOnly()?'':`<div class="meta"><span style="cursor:pointer" onclick="delPair('weight','${date}',this)">删除</span></div>`}</div></div>
+          <div class="msg them" data-pair-reply="weight:${date}">${RAINY_SVG}<div class="bubble">${weightReply(d,w)}</div></div>`:''}
     ${(()=>{const ms=dayMeals(d,date);const lastPending=[...ms].reverse().find(x=>x.status==='pending');
       /* 严格按记录时间旧上新下：餐用 date+time，消息转上海时间；
          同分钟以原始顺序为序，typing/分析回复在 mealHTML 内紧跟该餐 */
@@ -1489,14 +1494,15 @@ function renderChat(d){
           .map((x,i)=>{const lt=shDateTime(x.created_at);
             if(x.role==='user'){const answered=(d.messages||[]).some(a=>a.role==='agent'&&a.ref_id===x.id);
               const fresh=Date.now()-new Date(x.created_at).getTime()<180000;
-              const typing=!answered&&(x._pending||fresh)&&!readOnly()?`<div class="msg them">${RAINY_SVG}<div class="bubble"><span class="typing">正在输入中<span class="tdots"><i>.</i><i>.</i><i>.</i></span></span></div></div>`:'';
-              return{t:`${lt.date} ${lt.time}`,i:10000+i,h:`<div class="msg me"><div class="bubble">${esc(x.content)}<div class="meta"><span>${lt.time}</span>${x._pending?'<span>发送中…</span>':''}${x._failed?`<span style="color:#d64541;cursor:pointer;font-weight:700" onclick="retryChat('${x.clientId}')">发送失败 · 点这里重试</span>`:''}</div></div></div>${typing}`}}
+              const typing=!answered&&(x._pending||fresh)&&!readOnly()?`<div class="msg them" data-pair-reply="chat:${x.id}">${RAINY_SVG}<div class="bubble"><span class="typing">正在输入中<span class="tdots"><i>.</i><i>.</i><i>.</i></span></span></div></div>`:'';
+              const linkedMeal=((d.messages||[]).find(a=>a.kind==='meal-chat'&&a.content===x.id)||{}).ref_id||(d.meals.find(mm=>mm.source==='chat'&&mm.text===x.content&&mm.date===date)||{}).id;
+              return{t:`${lt.date} ${lt.time}`,i:10000+i,h:`<div class="msg me" data-pair="chat:${x.id}"${linkedMeal?` data-pair-also="meal:${linkedMeal}"`:''}${readOnly()?'':' data-swipe="1"'}><div class="bubble">${esc(x.content)}<div class="meta"><span>${lt.time}</span>${x._pending?'<span>发送中…</span>':''}${x._failed?`<span style="color:#d64541;cursor:pointer;font-weight:700" onclick="retryChat('${x.clientId}')">发送失败 · 点这里重试</span>`:''}${readOnly()?'':`<span style="cursor:pointer" onclick="delPair('chat','${x.id}',this)">删除</span>`}</div></div></div>${typing}`}}
             const fresh=Date.now()-new Date(x.created_at).getTime()<120000;
-            return{t:`${lt.date} ${lt.time}`,i:10000+i,h:`<div class="msg them">${RAINY_SVG}<div class="bubble"><div class="sub">${AGENT_NAME} · AI 助手</div>${fresh?`<span class="tw" data-tw="${x.id}">${esc(x.content)}</span>`:esc(x.content)}</div></div>`}})];
+            return{t:`${lt.date} ${lt.time}`,i:10000+i,h:`<div class="msg them"${x.ref_id?` data-pair-reply="${/^\d{4}-\d{2}-\d{2}$/.test(x.ref_id)?'weight':'chat'}:${x.ref_id}"`:''}>${RAINY_SVG}<div class="bubble"><div class="sub">${AGENT_NAME} · AI 助手</div>${fresh?`<span class="tw" data-tw="${x.id}">${esc(x.content)}</span>`:esc(x.content)}</div></div>`}})];
       return ev.sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:a.i-b.i).map(e=>e.h).join('')})()}`;
   }).join('');
   const v=$('#view');
-  const toBottom=()=>{if(view==='chat'&&v)v.scrollTop=v.scrollHeight};
+  const toBottom=()=>{if(view==='chat'&&v)v.scrollTop=window.__keepScrollTop!=null?window.__keepScrollTop:v.scrollHeight};
   requestAnimationFrame(toBottom);setTimeout(toBottom,120);setTimeout(toBottom,450);
   v.querySelectorAll('img').forEach(img=>{if(!img.complete)img.addEventListener('load',toBottom,{once:true})});
 }
@@ -1557,7 +1563,9 @@ async function sendChatText(text){
 async function postChat(clientId){
   const m=optimisticChats.get(clientId);if(!m||m._sending)return;m._sending=true;m._pending=true;m._failed=false;render();
   try{
-    await api('/api/chat',{method:'POST',body:JSON.stringify({text:m.content,clientId,date:recordDate(),time:timeStr(),mealType:mealTypeByHour(+shParts().hour)})});
+    const res=await api('/api/chat',{method:'POST',body:JSON.stringify({text:m.content,clientId,date:recordDate(),time:timeStr(),mealType:mealTypeByHour(+shParts().hour)})});
+    if(window.__deletedClientIds&&window.__deletedClientIds.has(clientId)){optimisticChats.delete(clientId);
+      if(res&&res.id)await api('/api/pair/chat/'+res.id,{method:'DELETE'}).catch(()=>{})}
     m._pending=false;m._sending=false;await loadState();
   }catch(e){m._pending=false;m._sending=false;m._failed=true;mergeOptimistic();render();toast('没发出去，点消息重试')}
 }
@@ -1683,7 +1691,104 @@ async function cycleType(id){
   await api('/api/meals/'+id,{method:'PATCH',body:JSON.stringify({mealType:types[(types.indexOf(m.mealType)+1)%types.length]})});
   await loadState();
 }
-async function delMeal(id){if(!confirm('删掉这餐？'))return;await api('/api/meals/'+id,{method:'DELETE'});await loadState()}
+const __deletedClientIds=new Set();window.__deletedClientIds=__deletedClientIds;
+function pairReplyRows(row){
+  const keys=[row.dataset.pair,row.dataset.pairAlso].filter(Boolean);
+  return keys.flatMap(k=>[...document.querySelectorAll('[data-pair-reply="'+k+'"]')]).filter(el=>el!==row);
+}
+async function animatePairDelete(row,type,id){
+  if(!row||row.dataset.deleting)return;row.dataset.deleting='1';
+  const replies=pairReplyRows(row),W=window.innerWidth+60;
+  window.__pairAnimating=true;
+  const fly=(el,x)=>{el.style.transition='transform .26s ease-in,opacity .26s ease-in';
+    el.style.transform='translateX('+x+'px)';el.style.opacity='0'};
+  fly(row,W);replies.forEach(el=>fly(el,-W));
+  await new Promise(r=>setTimeout(r,275));
+  [row,...replies].forEach(el=>{el.style.height=el.offsetHeight+'px';el.style.overflow='hidden';
+    el.style.transition='height .22s ease,margin .22s ease,padding .22s ease,opacity .22s ease';
+    requestAnimationFrame(()=>{el.style.height='0';el.style.marginTop='0';el.style.marginBottom='0';
+      el.style.paddingTop='0';el.style.paddingBottom='0'})});
+  await new Promise(r=>setTimeout(r,235));
+  const v=document.getElementById('view');
+  window.__keepScrollTop=v?v.scrollTop:null;
+  [row,...replies].forEach(el=>el.remove());
+  try{
+    if(String(id).startsWith('local-')){
+      const cid=String(id).slice(6);__deletedClientIds.add(cid);
+      optimisticMeals.delete(cid);optimisticChats.delete(cid);persistFailed();
+      if(S&&S.own){S.own.meals=S.own.meals.filter(x=>x.id!==id);
+        S.own.messages=(S.own.messages||[]).filter(x=>x.id!==id)}
+    }else{
+      await api('/api/pair/'+type+'/'+encodeURIComponent(id),{method:'DELETE'});
+    }
+    window.__pairAnimating=false;
+    await loadState();
+  }catch(e){
+    window.__pairAnimating=false;
+    toast('删除失败，再试一次');await loadState().catch(()=>{});
+  }finally{
+    setTimeout(()=>{window.__keepScrollTop=null},700);
+  }
+}
+function delPair(type,id,el){
+  const row=el?el.closest('[data-pair]'):document.querySelector('[data-pair="'+type+':'+id+'"]');
+  animatePairDelete(row,type,id);
+}
+async function delMeal(id){delPair('meal',id,null)}
+/* 横划删除：整条横条区域向右划，80px 触发（快速轻扫 32px+速度也可），没到弹回；
+   Rainy 回复镜像向左跟随，松手成对滑出。Rainy 行没有 data-swipe，不能单独删。 */
+(function(){
+  let sw=null;
+  document.addEventListener('pointerdown',e=>{
+    if(e.button&&e.button!==0)return;
+    const row=e.target.closest&&e.target.closest('[data-swipe]');
+    if(!row||row.dataset.deleting||readOnly())return;
+    if(e.target.closest('button,input,textarea,select,a,[onclick]'))return;
+    sw={row,id:e.pointerId,x0:e.clientX,y0:e.clientY,dx:0,lx:e.clientX,lt:performance.now(),vel:0,active:false,
+        replies:pairReplyRows(row)};
+  },{passive:true});
+  document.addEventListener('pointermove',e=>{
+    if(!sw||e.pointerId!==sw.id)return;
+    const dx=e.clientX-sw.x0,dy=e.clientY-sw.y0,nowT=performance.now();
+    if(nowT>sw.lt)sw.vel=sw.vel*0.6+((e.clientX-sw.lx)/(nowT-sw.lt))*0.4;
+    sw.lx=e.clientX;sw.lt=nowT;
+    if(!sw.active){
+      if(Math.abs(dx)<10)return;
+      if(Math.abs(dy)>Math.abs(dx)){sw=null;return}
+      sw.active=true;
+      try{sw.row.setPointerCapture(e.pointerId)}catch(err){}
+    }
+    e.preventDefault();
+    sw.dx=dx;
+    const tx=dx<0?dx*0.2:(dx>140?140+(dx-140)*0.3:dx);
+    sw.tx=tx;
+    const op=tx>=80?0.55:Math.max(0.75,1-tx/320);
+    sw.row.style.transition='none';sw.row.style.transform='translateX('+tx+'px)';sw.row.style.opacity=op;
+    sw.replies.forEach(el=>{el.style.transition='none';
+      el.style.transform='translateX('+(-tx)+'px)';el.style.opacity=op});
+  },{passive:false});
+  const finish=e=>{
+    if(!sw||e.pointerId!==sw.id)return;
+    const cur=sw;sw=null;
+    if(!cur.active)return;
+    window.__swipeJustEnded=Date.now();
+    if(cur.dx>=80||(cur.dx>=32&&cur.vel>0.5)){
+      const [type,...rest]=cur.row.dataset.pair.split(':');
+      animatePairDelete(cur.row,type,rest.join(':'));
+    }else{
+      [cur.row,...cur.replies].forEach(el=>{
+        el.style.transition='transform .24s cubic-bezier(.2,1.4,.4,1),opacity .2s ease';
+        el.style.transform='';el.style.opacity='';
+        setTimeout(()=>{el.style.transition=''},260)});
+    }
+  };
+  document.addEventListener('pointerup',finish);
+  document.addEventListener('pointercancel',finish);
+  document.addEventListener('click',e=>{
+    if(window.__swipeJustEnded&&Date.now()-window.__swipeJustEnded<350){
+      e.preventDefault();e.stopPropagation();window.__swipeJustEnded=0}
+  },true);
+})();
 async function confirmMeal(id){
   await api('/api/meals/'+id,{method:'PATCH',body:JSON.stringify({confirm:true})});
   await loadState();toast('已确认，计入今天');
@@ -1814,7 +1919,7 @@ function renderHistory(d){
       <button class="btn ghost small" onclick="moveMonth(1)">›</button></div>
     <div class="cal">${cells}</div></div>
     <div class="daylabel">${calDay}${w?' · '+w.kg.toFixed(1)+'kg':''}</div>
-    ${dayMeals(d,calDay).map(m=>mealHTML(d,m)).join('')||'<div class="emptycard"><b>这天没有记录</b></div>'}`;
+    ${dayMeals(d,calDay).map(m=>mealHTML(d,m,true,true)).join('')||'<div class="emptycard"><b>这天没有记录</b></div>'}`;
 }
 function moveMonth(n){const[y,mo]=calMonth.split('-').map(Number);const d=new Date(y,mo-1+n,1);
   calMonth=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render()}
@@ -1836,7 +1941,7 @@ function renderData(d){
       const pend=m.status==='pending'?'<span class="fpend">待分析</span>'
         :m.status!=='confirmed'?'<span class="fpend">待确认</span>':'';
       const kcal=m.status==='pending'?'—':Math.round(m.totals?.kcal||0)+' 千卡';
-      return `<div class="foodrow"><span class="ftime">${m.time} ${m.mealType}</span><span class="fname">${esc(name)}</span>${pend}<span class="fkcal">${kcal}</span></div>`;
+      return `<div class="foodrow" data-pair="meal:${m.id}"${readOnly()?'':' data-swipe="1"'}><span class="ftime">${m.time} ${m.mealType}</span><span class="fname">${esc(name)}</span>${pend}<span class="fkcal">${kcal}</span></div>`;
     }).join('');
     return `<section class="foodday">
       <div class="foodday-head"><span class="foodday-date">${label}</span>
@@ -1958,10 +2063,10 @@ function logout(){/* 立刻回登录注册页，退出接口后台跑；再次�
   window.__logoutP=api('/api/logout',{method:'POST',body:'{}',timeout:10000}).catch(()=>{});
   api('/api/identities',{timeout:10000}).then(d=>{identities=d.identities;identitiesLoaded=true;
     try{localStorage.setItem('rainy-identities-v1',JSON.stringify(identities))}catch(e){}}).catch(()=>{})}
-setInterval(()=>{if(S&&document.visibilityState==='visible'&&view!=='chat')loadState().catch(()=>{})},60000);
+setInterval(()=>{if(S&&document.visibilityState==='visible'&&view!=='chat'&&!window.__pairAnimating)loadState().catch(()=>{})},60000);
 let chatSig='',chatPolling=false;
 function stateSig(){try{const d=diary();return JSON.stringify([d.meals.map(m=>[m.id,m.status,m.comment,(m.items||[]).length]),(d.messages||[]).map(x=>x.id),d.weights.length])}catch(e){return ''}}
-async function pollChat(){if(chatPolling||!S||document.visibilityState!=='visible'||view!=='chat')return;chatPolling=true;
+async function pollChat(){if(chatPolling||!S||document.visibilityState!=='visible'||view!=='chat'||window.__pairAnimating)return;chatPolling=true;
   try{const ns=await api('/api/state');const old=S;S=ns;mergeOptimistic();const sig=stateSig();
     if(sig!==chatSig){chatSig=sig;const inp=document.getElementById('msg');const val=inp?inp.value:'';const foc=document.activeElement===inp;
       render();const ni=document.getElementById('msg');if(ni&&val){ni.value=val;document.getElementById('sendBtn')?.classList.toggle('show',true);if(foc)ni.focus()}

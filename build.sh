@@ -46,7 +46,7 @@ s = s.replace("const API_BASE=location.hostname.endsWith('.github.io')?'https://
 s = s.replace("gi.src='https://sj3199.github.io/rainy'+ASSETS.rainyGateHd",
               "gi.src=ASSETS.rainyGateHd")
 s = s.replace("navigator.serviceWorker.register((API_BASE?'sw.js':'/sw.js')+'?v=cache5')",
-              "navigator.serviceWorker.register('/sw.js?v=edgeone7')")
+              "navigator.serviceWorker.register('/sw.js?v=edgeone8')")
 p.write_text(s)
 PY
 
@@ -56,7 +56,7 @@ EOF
 
 # 同源真缓存 SW：素材 cache-first、导航秒开后台更新、视频 Range 切片；API/照片不进 SW。
 cat > dist/sw.js <<'EOF'
-const CACHE='rainy-edgeone-v7';
+const CACHE='rainy-edgeone-v8';
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil((async()=>{
   const c=await caches.open(CACHE);
   await Promise.allSettled(['/index.html','/assets/05f5dc15efc8.webp','/assets/080cd9132352.webp',
@@ -123,8 +123,8 @@ s = s.replace("const API_BASE='';",
               "const API_BASE=location.hostname.endsWith('.github.io')?'https://rainy.deepeed.dpdns.org':'';")
 s = s.replace("fetch('/api/identities'",
               "fetch((location.hostname.endsWith('.github.io')?'https://rainy.deepeed.dpdns.org':'')+'/api/identities'")
-s = s.replace("navigator.serviceWorker.register('/sw.js?v=edgeone7')",
-              "navigator.serviceWorker.register('sw.js?v=edgeone7')")
+s = s.replace("navigator.serviceWorker.register('/sw.js?v=edgeone8')",
+              "navigator.serviceWorker.register('sw.js?v=edgeone8')")
 s = s.replace('/assets/', 'assets/')
 p.write_text(s)
 m = Path('dist/manifest.webmanifest'); m.write_text(m.read_text().replace('/assets/', 'assets/'))
