@@ -102,20 +102,7 @@ Rainy 分析热量营养并回一条分析卡，或自由聊天陪伴；数据�
 - **HTTPS 证书未配置**：当前是腾讯默认证书（`*.cdn.myqcloud.com`），浏览器会报证书不匹配，必须在 EdgeOne 控制台为 rainy 域名申请免费证书。
 - **API 代理循环已定位并备好修复**：旧 `_proxy.js` 回源 rainy 本身，切换后 `/api/*` 循环返回 404/504。已启用 Worker 回源 `diet-diary.shaojiang3199.workers.dev`（无代理标记直连 404），`edgeone/functions/_proxy.js` 已改指向它，`edgeone/rainy-edgeone.zip` 已用最新前端重打包。**还差把新 zip 重新上传 EdgeOne 项目 rainy 部署**，之后再验登录/发消息。
 
-## EdgeOne 正式入口与 Git 自动部署（2026-12-25）
-
-- 正式入口 https://rainy.deepeed.dpdns.org 已切腾讯 EdgeOne Makers
-  （项目 `rainy`，全球可用区不含中国大陆、免备案），免费 HTTPS 证书已绑定生效，
-  用户实测国内打开非常快。DNS：Cloudflare 灰云 CNAME rainy →
-  `rainy.deepeed.dpdns.org.pages.dnsoe4.com`。
-- 本仓库已改 EdgeOne 可构建结构：`frontend/index.html`（最新前端）+
-  `functions/`（/api、/photo 代理到 Worker 回源
-  `diet-diary.shaojiang3199.workers.dev`）+ `build.sh` + `edgeone.json`。
-  **push 到 main 即自动部署**，后续更新只走 Git，不再手动上传 zip。
-  二进制素材构建时从线上入口按哈希名拉取原字节，不进 Git；
-  新增素材须先确保线上入口能拿到该哈希文件（先部署一次含素材的版本或
-  确认 Worker/EdgeOne 已有），否则构建下载失败。
-- 后端仍在 Cloudflare：Worker `diet-diary`、D1、KV、Muse 中转不变；
-  用户数据存 D1/KV，动画等素材随 EdgeOne 部署分发。
-- GitHub Pages 入口保留为备份；同一 build.sh 在 Actions 中产出子路径版。
-- 回退：DNS 把 rainy CNAME 改回优选 IP 并恢复 Workers 路由，即回 Cloudflare 直连。
+## 注册收集与空状态（2026-12-25）
+- 新用户注册：名字→密码+隐私同意→当前体重→目标体重→每日热量（按当前体重估算推荐区间，减重 24–28 千卡/千克、维持 28–32、增重 32–36，下限 1200，可选推荐值或自填，设置可改）→进首页。当前体重记为今日体重，目标/热量写 settings+user_profile。
+- 空状态统一 emptycard，一页只说一件事：体重页无记录不再 pill+标题+空文三叠、目标不重复；趋势空曲线不叠字、无食物不画平线柱+图例；对话/食物/历史空状态同卡。没定热量时首页不拿默认 1800 冒充（settings.kcalTarget 未定为 null）。
+- 部署：Worker wrangler deploy + Git push SJ3199/rainy main（EdgeOne 自动部署，build.sh 素材从 Worker 回源拉取）。SW 缓存 rainy-edgeone-v3。
