@@ -22,3 +22,5 @@ self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.
 self.addEventListener('fetch',e=>{if(e.request.method==='GET')e.respondWith(fetch(e.request))});
 EOF
 ls -la dist dist/assets | head -40
+
+# 前端视觉与 deepeed 保持一致：工作流每次从 Worker 拉最新版
