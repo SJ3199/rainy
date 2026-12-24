@@ -8,7 +8,7 @@ grep -oE '/assets/[A-Za-z0-9._/-]+' dist/index.html | sort -u | while read -r a;
   mkdir -p "dist$(dirname "$a")"
   curl -fsSL "$BASE$a" -o "dist$a"
 done
-for i in icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png; do
+for i in favicon-64.png icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png; do
   curl -fsSL "$BASE/assets/pwa/$i" -o "dist/assets/pwa/$i" || true
 done
 # 素材改相对路径，适配 GitHub Pages 子路径 /rainy/
