@@ -656,9 +656,9 @@ background:rgba(255,253,244,.95);border-radius:28px;padding:24px 22px;
 box-shadow:0 6px 0 rgba(11,111,180,.16),0 14px 28px rgba(11,111,180,.16),inset 0 3px 0 #fff}
 .emptycard b{display:block;font-size:18px;font-weight:900;color:var(--sea-d)}
 .emptycard p{margin:8px 0 0;font-size:14.5px;line-height:1.65;color:var(--muted);font-weight:700}
-/* 设置页四按钮统一大小颜色 */
-.set-actions{display:flex;gap:9px}
-.set-action{flex:1!important;width:auto!important;height:56px;min-height:56px;padding:0 10px!important;
+/* 设置页四按钮统一大小颜色：网格两列严格等宽，内容最小宽度不撑开 */
+.set-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.set-action{width:100%!important;min-width:0!important;height:56px;min-height:56px;padding:0 6px!important;white-space:nowrap;
 display:inline-flex!important;align-items:center;justify-content:center;
 background:linear-gradient(180deg,#eaf8ff,#cdeffd)!important;color:var(--sea-d)!important;
 font-size:16px!important;font-weight:800!important;border-radius:999px!important;
@@ -1138,7 +1138,7 @@ async function gateFinish(kcal){
   gateData.kcalTarget=kcal;
   enterHomeOptimistic();
   try{
-    finishEnter(await api('/api/identities',{method:'POST',body:JSON.stringify({
+    if(window.__logoutP)await window.__logoutP;finishEnter(await api('/api/identities',{method:'POST',body:JSON.stringify({
       nickname:name,pin:gateData.pin,birthYear:null,consent:true,
       currentKg:gateData.currentKg,targetKg:gateData.targetKg,kcalTarget:kcal})}));
   }catch(e){S=null;renderGate();gateName=name;
@@ -1172,7 +1172,7 @@ async function login(){
   if(!$('#pin').value){$('#err').textContent='请输入密码';return}
   const pin=$('#pin').value,name=gateName,id=selIdentity;
   enterHomeOptimistic();
-  try{finishEnter(await api('/api/login',{method:'POST',body:JSON.stringify({userId:id,pin})}))}
+  try{if(window.__logoutP)await window.__logoutP;finishEnter(await api('/api/login',{method:'POST',body:JSON.stringify({userId:id,pin})}))}
   catch(e){S=null;renderGate();gateName=name;selIdentity=id;gatePasswordStep();
     $('#err').textContent=e.message}
 }
@@ -1921,7 +1921,12 @@ async function loadTrash(){const d=await api('/api/trash');const box=document.ge
 async function restoreMeal(id){await api('/api/trash/'+id+'/restore',{method:'POST',body:'{}'});closeSheet();await loadState();toast('已恢复')}
 async function deleteAccount(){if(!confirm('注销后记录、照片、记忆全部删除，不可恢复。确定？'))return;
   await api('/api/account',{method:'DELETE'});S=null;closeSheet();boot();toast('已注销删除')}
-async function logout(){await api('/api/logout',{method:'POST',body:'{}'});S=null;try{localStorage.removeItem('rainy-state-v1')}catch(e){}diaryKey='own';closeSheet();boot()}
+function logout(){/* 立刻回登录注册页，退出接口后台跑；再次登录前等它完成防清新会话 */
+  S=null;diaryKey='own';try{localStorage.removeItem('rainy-state-v1')}catch(e){}
+  closeSheet();renderGate();
+  window.__logoutP=api('/api/logout',{method:'POST',body:'{}',timeout:10000}).catch(()=>{});
+  api('/api/identities',{timeout:10000}).then(d=>{identities=d.identities;identitiesLoaded=true;
+    try{localStorage.setItem('rainy-identities-v1',JSON.stringify(identities))}catch(e){}}).catch(()=>{})}
 setInterval(()=>{if(S&&document.visibilityState==='visible'&&view!=='chat')loadState().catch(()=>{})},60000);
 let chatSig='',chatPolling=false;
 function stateSig(){try{const d=diary();return JSON.stringify([d.meals.map(m=>[m.id,m.status,m.comment,(m.items||[]).length]),(d.messages||[]).map(x=>x.id),d.weights.length])}catch(e){return ''}}
@@ -1965,7 +1970,7 @@ function isStandaloneApp(){
   return window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
 }
 function installButtonHTML(extra=''){
-  if(isStandaloneApp())return '<p class="sub" style="text-align:center;margin:0">已经在桌面打开啦</p>';
+  if(isStandaloneApp())return `<button class="installbtn ${extra}" type="button" disabled>已在桌面</button>`;
   return `<button class="installbtn ${extra}" type="button" onclick="installRainy()" aria-label="把 Rainy 添加到桌面">添加到桌面</button>`;
 }
 async function installRainy(){
