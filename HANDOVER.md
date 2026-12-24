@@ -79,6 +79,7 @@ Rainy 分析热量营养并回一条分析卡，或自由聊天陪伴；数据�
   Pages Source 必须为 GitHub Actions（仓库 Settings → Pages）。
 - 域名 deepeed.dpdns.org 2027-12-21 到期，到期前 120 天内免费续期；
   一站一子域名（rainy./wallpaper./relay.），不要拆分页面与图片域名。
+- GitHub 入口提速（2026-12-24）：Pages SW 真缓存（rainy-gh-v6，素材 cache-first/导航秒开/warm 并行），内页视频快速版 166KB 先播高清后台替换，导航动画快速版 144KB，注册页同源不重复竞速。
 - 国内访问：用户入口用 GitHub Pages 链接；Worker 域名国内慢/抖是已知问题，
   进一步提速需香港中转代理 API（未实施）。
 
@@ -89,3 +90,32 @@ Rainy 分析热量营养并回一条分析卡，或自由聊天陪伴；数据�
 3. 网站实测发图/发文/闲聊各一条，确认延迟、单条回复、确认计入。
 4. 确认旁聊命名 Rainy-<用户名>、无临时账号旁聊残留。
 5. 任何规则变更同步更新本手册与 agent/ 规则文件。
+
+## 国内快速打开（2026-12-24）
+- 已部署：SW 真缓存（素材 cache-first、视频 Range 切片、空闲预热全部素材、导航 stale-while-revalidate）、首屏本地数据快照先渲染、首页/导航视频进页面才加载不抢带宽、/api/state 并行查询。二次打开应秒开；首次打开仍受 Cloudflare 免费线路国内延迟影响。
+- 优选 IP 已切换（2026-12-24 23:10）：DNS 灰云 CNAME rainy → cf.090227.xyz，Workers 路由 rainy.deepeed.dpdns.org/* → diet-diary，wrangler.toml routes 已改为 pattern="rainy.deepeed.dpdns.org/*" + zone_name="deepeed.dpdns.org" 并重新部署（版本 7d1583de），HTTP/3 已关。国内探针 5/5 成功（首页总耗时 1.09–4.47s、首字节 234–849ms）；临时账号登录/发消息实测通过（回复约 5.6s），已清理。回退：删灰云 CNAME 与路由，恢复自定义域绑定与 wrangler.toml 的 custom_domain=true。
+- ECH：优选 CNAME 的 HTTPS 记录已无 ech 参数。原 zone ECH 免费版后台无开关，需 API Token（Zone Settings Edit，仅限该 zone）PATCH /zones/{zone_id}/settings/ech {"value":"off"}，Wrangler OAuth 无此权限。
+
+## EdgeOne 切换（2026-12-25 00:06 验证）
+
+- `rainy.deepeed.dpdns.org` CNAME 已切 EdgeOne（`rainy.deepeed.dpdns.org.pages.dnsoe4.com`），页面国内探针 200、首字节约 0.2–1.0s。
+- **HTTPS 证书未配置**：当前是腾讯默认证书（`*.cdn.myqcloud.com`），浏览器会报证书不匹配，必须在 EdgeOne 控制台为 rainy 域名申请免费证书。
+- **API 代理循环已定位并备好修复**：旧 `_proxy.js` 回源 rainy 本身，切换后 `/api/*` 循环返回 404/504。已启用 Worker 回源 `diet-diary.shaojiang3199.workers.dev`（无代理标记直连 404），`edgeone/functions/_proxy.js` 已改指向它，`edgeone/rainy-edgeone.zip` 已用最新前端重打包。**还差把新 zip 重新上传 EdgeOne 项目 rainy 部署**，之后再验登录/发消息。
+
+## EdgeOne 正式入口与 Git 自动部署（2026-12-25）
+
+- 正式入口 https://rainy.deepeed.dpdns.org 已切腾讯 EdgeOne Makers
+  （项目 `rainy`，全球可用区不含中国大陆、免备案），免费 HTTPS 证书已绑定生效，
+  用户实测国内打开非常快。DNS：Cloudflare 灰云 CNAME rainy →
+  `rainy.deepeed.dpdns.org.pages.dnsoe4.com`。
+- 本仓库已改 EdgeOne 可构建结构：`frontend/index.html`（最新前端）+
+  `functions/`（/api、/photo 代理到 Worker 回源
+  `diet-diary.shaojiang3199.workers.dev`）+ `build.sh` + `edgeone.json`。
+  **push 到 main 即自动部署**，后续更新只走 Git，不再手动上传 zip。
+  二进制素材构建时从线上入口按哈希名拉取原字节，不进 Git；
+  新增素材须先确保线上入口能拿到该哈希文件（先部署一次含素材的版本或
+  确认 Worker/EdgeOne 已有），否则构建下载失败。
+- 后端仍在 Cloudflare：Worker `diet-diary`、D1、KV、Muse 中转不变；
+  用户数据存 D1/KV，动画等素材随 EdgeOne 部署分发。
+- GitHub Pages 入口保留为备份；同一 build.sh 在 Actions 中产出子路径版。
+- 回退：DNS 把 rainy CNAME 改回优选 IP 并恢复 Workers 路由，即回 Cloudflare 直连。

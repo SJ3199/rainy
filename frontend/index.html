@@ -1,0 +1,1922 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#3ec6f3">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="64x64" href="/assets/pwa/favicon-64.png">
+<link rel="preconnect" href="https://rainy.deepeed.dpdns.org" crossorigin>
+<link rel="dns-prefetch" href="https://rainy.deepeed.dpdns.org">
+<link rel="preconnect" href="https://sj3199.github.io" crossorigin>
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/pwa/apple-touch-icon.png?v=head2">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rainy">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Rainy</title>
+<link rel="preload" as="image" fetchpriority="high" href="/assets/080cd9132352.webp">
+<link rel="preload" as="image" href="/assets/ec18e26b07ab.webp">
+<link rel="preload" as="image" fetchpriority="high" href="/assets/05f5dc15efc8.webp">
+<script>/* 登录小人静态高清图双源竞速：deepeed 与 GitHub 镜像谁先到用谁，不等动画 */
+try{if(!localStorage.getItem('rainy-state-v1')){
+  var urls=['/assets/05f5dc15efc8.webp','https://sj3199.github.io/rainy/assets/05f5dc15efc8.webp'];
+  window.__gateImgP=Promise.any(urls.map(function(u){return fetch(u).then(function(r){if(!r.ok)throw 0;return r.blob()})}))
+    .then(function(b){return URL.createObjectURL(b)}).catch(function(){return null});
+}}catch(e){}</script>
+<script>window.__idP=fetch((location.hostname.endsWith('.github.io')?'https://rainy.deepeed.dpdns.org':'')+'/api/identities',{credentials:'include'}).then(r=>r.ok?r.json():null).catch(()=>null)</script>
+<style>
+:root{--sky:#3ec6f3;--sea:#1599dc;--sea-d:#0b6fb4;--coral:#ff7a59;--yellow:#ffd23e;--card:#fffdf4;--surface:#e3f4fd;--surface2:#cdeffd;--text:#173a52;--muted:#5d7d92;--orange:#ff7a59;--border:#bfe6f7;--radius:30px;
+--clay:0 6px 0 rgba(11,111,180,.18),0 14px 28px rgba(11,111,180,.16),inset 0 3px 0 rgba(255,255,255,.9),inset 0 -6px 12px rgba(21,153,220,.10)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--text);min-height:100vh;
+background:linear-gradient(180deg,#7fdcff,#d9f6ff 50%,#4db9ec);background-attachment:fixed}
+body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:url(/assets/6d9ded24b63f.webp) 50% 72%/cover no-repeat;opacity:1}
+button,input,textarea{font:inherit}
+img{object-fit:cover}
+.wrap{position:relative;max-width:560px;margin:0 auto;padding:288px 16px 250px}
+.card{background:var(--card);border:0;border-radius:var(--radius);padding:22px;box-shadow:var(--clay)}
+h1{font-size:30px;margin:8px 0 4px;color:#fff;text-shadow:0 3px 0 rgba(11,111,180,.35)}
+.sub{color:var(--muted);font-size:14px;line-height:1.6}
+.btn{background:linear-gradient(180deg,#4fc9f7,#1599dc);color:#fff;border:0;border-radius:999px;padding:16px 24px;font-weight:800;font-size:17px;cursor:pointer;box-shadow:0 5px 0 #0b6fb4,0 10px 18px rgba(11,111,180,.3),inset 0 3px 0 rgba(255,255,255,.55);transition:transform .08s,box-shadow .08s}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 #0b6fb4,inset 0 3px 0 rgba(255,255,255,.4)}
+.btn.ghost{background:linear-gradient(180deg,#eaf8ff,#cdeffd);color:var(--sea-d);box-shadow:0 5px 0 #9fd9f5,0 10px 18px rgba(11,111,180,.18),inset 0 3px 0 #fff}
+.btn.ghost:active{box-shadow:0 1px 0 #9fd9f5}
+.btn.small{padding:12px 20px;font-size:15px}
+/* 对话里确认/修改按钮：只留轻微厚度 */
+.bubble.analysis .btn{padding:8px 20px;font-size:14px;background:linear-gradient(180deg,#63d2f8,#2aabdf);box-shadow:0 2px 0 #0b6fb4,0 4px 8px rgba(11,111,180,.22),inset 0 2px 0 rgba(255,255,255,.5)}
+.bubble.analysis .btn.ghost{background:linear-gradient(180deg,#eaf8ff,#cdeffd);box-shadow:0 2px 0 #9fd9f5,0 4px 8px rgba(11,111,180,.14),inset 0 2px 0 #fff}
+.bubble.analysis .btn:active{transform:translateY(2px) scale(.98,.96);box-shadow:0 0 0 #0b6fb4,0 2px 4px rgba(11,111,180,.2),inset 0 2px 0 rgba(255,255,255,.45)}
+.bubble.analysis .btn.ghost:active{box-shadow:0 0 0 #9fd9f5,0 2px 4px rgba(11,111,180,.14),inset 0 2px 0 #fff}
+.btn.danger{background:linear-gradient(180deg,#ffe3d9,#ffd2c2);color:#c24a28;box-shadow:0 5px 0 #f2b49c,inset 0 3px 0 #fff}
+input[type=text],input[type=password],input[type=number]{width:100%;padding:14px 18px;border:3px solid var(--border);border-radius:20px;background:#fff;font-size:16px;outline:none;box-shadow:inset 0 3px 6px rgba(21,153,220,.12)}
+input:focus{border-color:var(--sky)}
+label{font-size:14px;font-weight:700;color:var(--muted);display:block;margin:16px 0 7px}
+.err{color:#c24a28;font-size:14px;min-height:20px;margin-top:8px;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}
+.chip{padding:15px 24px;border-radius:999px;background:linear-gradient(180deg,#eaf8ff,#cdeffd);border:3px solid transparent;cursor:pointer;font-weight:800;font-size:16px;box-shadow:0 4px 0 #9fd9f5,inset 0 3px 0 #fff}
+.chip:active{transform:translateY(3px);box-shadow:0 1px 0 #9fd9f5}
+.chip.sel{background:linear-gradient(180deg,#ffe98a,#ffd23e);border-color:#fff;box-shadow:0 4px 0 #e0aa12,inset 0 3px 0 rgba(255,255,255,.7)}
+header{display:flex;align-items:center;gap:12px;padding:4px 2px 14px}
+header .title{font-size:25px;font-weight:900;color:#fff;text-shadow:0 3px 0 rgba(11,111,180,.35);flex:1}
+.avatar{width:58px;height:58px;flex:none;border-radius:50%;object-fit:cover;box-shadow:0 5px 0 rgba(11,111,180,.35),0 10px 18px rgba(11,111,180,.3);border:2px solid #fff;box-shadow:0 4px 10px rgba(11,111,180,.3)}
+.iconbtn{background:linear-gradient(180deg,#fff,#e3f4fd);border:0;width:58px;height:58px;border-radius:50%;cursor:pointer;font-size:26px;color:var(--sea-d);box-shadow:0 5px 0 #9fd9f5,0 10px 18px rgba(11,111,180,.25),inset 0 3px 0 #fff;flex:none}
+.iconbtn:active{transform:translateY(4px);box-shadow:0 1px 0 #9fd9f5}
+.switcher{display:flex;gap:10px;overflow-x:auto;padding-bottom:12px}
+.switcher .chip{padding:12px 20px;font-size:15px;white-space:nowrap}
+.topbtns{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:14px 0 4px}
+.topbtn{border:0;background:none;box-shadow:none;padding:2px 0 6px;font-size:13px;line-height:18px;font-weight:900;cursor:pointer;color:#fff;text-shadow:0 2px 5px rgba(11,111,180,.55);position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center}
+.topbtn .ic{display:block;height:54px;width:54px;max-width:100%;margin:0 auto 3px;object-fit:contain}
+.topbtn:active{transform:translateY(5px);box-shadow:0 1px 0 #9fd9f5}
+.topbtn.on{color:#ffe98a}.topbtn.on::after{content:'';position:absolute;left:50%;bottom:-4px;transform:translateX(-50%);width:9px;height:9px;border-radius:50%;background:#ffd23e;box-shadow:0 2px 0 rgba(224,170,18,.8)}
+.topbtn.coral{color:#fff}
+.summary{display:flex;gap:14px;align-items:center}
+.summary .big{font-size:38px;font-weight:900;line-height:1.1;color:var(--sea-d)}
+.summary .col{flex:1}
+.pill{display:inline-block;background:var(--surface);color:var(--sea-d);border-radius:999px;padding:4px 12px;font-size:13px;font-weight:800}
+.pill.orange{background:#ffe3d9;color:#c24a28}
+.macros{display:flex;gap:14px;margin-top:10px;font-size:13px;color:var(--muted)}
+.macros b{color:var(--text)}
+.daylabel{text-align:center;margin:24px auto 12px;width:fit-content;background:rgba(255,255,255,.85);color:var(--sea-d);font-size:14px;font-weight:800;padding:7px 20px;border-radius:999px;box-shadow:0 3px 0 rgba(11,111,180,.18)}
+.msg{display:flex;margin:12px 0;align-items:flex-end;gap:8px}
+.msg.them{align-items:flex-start}
+.msg.me{justify-content:flex-end}
+.msg .avatar{width:42px;height:42px}
+.bubble{max-width:80%;padding:13px 16px;border-radius:28px;line-height:1.5;font-size:15px}
+.me .bubble{background:linear-gradient(180deg,#4fc9f7,#1599dc);color:#fff;border-top-right-radius:8px;box-shadow:0 5px 0 rgba(11,111,180,.45),0 10px 18px rgba(11,111,180,.25),inset 0 3px 0 rgba(255,255,255,.5)}
+.them .bubble{background:var(--card);border-top-left-radius:8px;box-shadow:var(--clay)}
+.bubble img{width:auto;max-width:min(180px,52vw);max-height:180px;object-fit:cover;border-radius:18px;display:block}
+.meta{font-size:12px;opacity:.85;margin-top:7px;display:flex;gap:9px;align-items:center}
+.mealtype{cursor:pointer;text-decoration:underline dotted}
+.analysis{width:86%}
+.analysis .kcal{font-size:30px;font-weight:900;color:var(--coral)}
+.analysis ul{margin:8px 0;padding-left:18px}
+.analysis .row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.editgrid{display:grid;grid-template-columns:1fr 64px 72px;gap:8px;margin-top:10px}
+.editgrid input{padding:10px;font-size:14px;border-radius:14px;border-width:2px}
+.editgrid .hd{font-size:12px;color:var(--muted)}
+.inputbar{position:fixed;left:0;right:0;bottom:calc(112px + env(safe-area-inset-bottom));z-index:21;padding:0 30px}
+.inputbar .inner{max-width:440px;margin:0 auto;display:flex;gap:12px;align-items:flex-end}
+.photobtn{border:0;background:none;box-shadow:none;width:78px;flex:none;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center}
+.photobtn img{width:74px;height:74px;object-fit:contain;display:block}
+.photobtn:active{box-shadow:none}
+.inputwrap{flex:1;display:flex;align-items:center;background:#fffdf4;border-radius:999px;padding:7px 7px 7px 22px;min-height:64px;
+box-shadow:0 6px 0 rgba(11,111,180,.22),0 14px 28px rgba(11,111,180,.25),inset 0 3px 0 #fff,inset 0 -5px 10px rgba(21,153,220,.10)}
+.inputwrap input{flex:1;border:0;background:none;padding:10px 4px;font-size:17px;outline:none;min-width:0;box-shadow:none}
+.sendbtn{width:50px;height:50px;border-radius:50%;border:0;cursor:pointer;flex:none;font-size:22px;font-weight:900;color:#fff;
+background:linear-gradient(180deg,#4fc9f7,#1599dc);box-shadow:0 4px 0 #0b6fb4,inset 0 3px 0 rgba(255,255,255,.55);display:none}
+.sendbtn.show{display:block}
+.sendbtn:active{transform:translateY(3px);box-shadow:0 1px 0 #0b6fb4}
+.sentence{font-size:20px;font-weight:800;line-height:1.5}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td,th{padding:14px 8px;border-bottom:2px solid var(--border);text-align:left}
+th{color:var(--muted);font-weight:600;font-size:13px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center}
+.cal div{padding:12px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:52px;border-radius:16px;cursor:pointer;position:relative;font-weight:700}
+.cal .hd{color:var(--muted);font-size:12px;cursor:default}
+.cal .today{background:var(--surface2);font-weight:900}
+.cal .sel{background:linear-gradient(180deg,#4fc9f7,#1599dc);color:#fff;box-shadow:0 4px 0 #0b6fb4}
+.cal .dot{width:7px;height:7px;min-height:7px;max-height:7px;flex:0 0 7px;aspect-ratio:1;border-radius:50%;background:var(--coral);margin:3px auto 0}
+.modal{position:fixed;inset:0;background:rgba(11,80,130,.45);display:none;align-items:flex-end;z-index:50}
+.modal.open{display:flex}
+.sheet{background:linear-gradient(180deg,#eaf8ff,#fffdf4);width:100%;max-width:560px;margin:0 auto;border-radius:36px 36px 0 0;padding:26px;max-height:88vh;overflow:auto;box-shadow:0 -10px 40px rgba(11,111,180,.35)}
+.sheet h2{margin:0 0 6px;font-size:22px}
+.toast{position:fixed;left:50%;bottom:308px;transform:translateX(-50%);background:var(--sea-d);color:#fff;padding:13px 24px;border-radius:999px;font-size:15px;font-weight:700;opacity:0;pointer-events:none;transition:.25s;z-index:60;white-space:nowrap;box-shadow:0 6px 0 rgba(11,111,180,.4)}
+.toast.show{opacity:1}
+.empty{text-align:center;color:var(--sea-d);font-weight:800;background:rgba(255,253,244,.92);border-radius:30px;box-shadow:0 6px 0 rgba(11,111,180,.16),0 14px 28px rgba(11,111,180,.16),inset 0 3px 0 #fff;padding:34px 18px;line-height:1.9;font-size:17px;margin-top:16px}
+.readonly{background:#fff3c4;color:#7a5200;border-radius:22px;padding:13px 18px;font-size:15px;font-weight:800;margin-bottom:14px;text-align:center;box-shadow:0 4px 0 #e0aa12}
+.hidden{display:none!important}
+@keyframes floaty{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-7px) rotate(1.5deg)}}
+@keyframes blinkSquash{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.965)}}
+@keyframes thinkSway{0%,100%{transform:rotate(-4deg) translateY(0)}50%{transform:rotate(4deg) translateY(-4px)}}
+@keyframes jumpBounce{0%,100%{transform:translateY(0)}40%{transform:translateY(-22px) rotate(-3deg)}70%{transform:translateY(-4px)}}
+.gate-rainy{width:132px;display:block;margin:0 auto;animation:floaty 3.2s ease-in-out infinite}
+.bars{display:flex;align-items:flex-end;gap:5px;height:90px;margin-top:14px}
+.bars .bar{flex:1;background:linear-gradient(180deg,#4fc9f7,#1599dc);box-shadow:inset 0 2px 0 rgba(255,255,255,.6),0 3px 0 rgba(11,111,180,.35);border-radius:8px 8px 3px 3px;min-height:3px;position:relative}
+.bars .bar.over{background:linear-gradient(180deg,#ffa087,#ff7a59);box-shadow:inset 0 2px 0 rgba(255,255,255,.55),0 3px 0 rgba(214,83,47,.4)}
+
+/* 粘土按压系统：厚底边+内高光，按下下沉压扁，松开弹性回弹 */
+.btn,.topbtn,.chip,.iconbtn,.photobtn,.sendbtn{transition:transform .32s cubic-bezier(.34,1.9,.4,1),box-shadow .18s ease;will-change:transform}
+.btn:active,.chip:active,.iconbtn:active{transform:translateY(5px) scale(.97,.93)}
+.topbtn:active{transform:translateY(6px) scale(.95,.92)}
+.photobtn:active{transform:translateY(6px) scale(.95,.92)}
+.sendbtn:active{transform:translateY(4px) scale(.92,.90)}
+.btn:active{box-shadow:0 1px 0 #0b6fb4,0 4px 8px rgba(11,111,180,.25),inset 0 2px 0 rgba(255,255,255,.45),inset 0 -3px 6px rgba(11,111,180,.18)}
+.topbtn:active{box-shadow:none}
+.topbtn.on:active{box-shadow:none}
+.topbtn.coral:active{box-shadow:none}
+.photobtn:active{box-shadow:none}
+@keyframes jelly{0%{transform:scale(1,1)}25%{transform:scale(.92,.88)}45%{transform:scale(1.06,1.03)}65%{transform:scale(.97,.96)}82%{transform:scale(1.02,1.01)}100%{transform:scale(1,1)}}
+.jelly{animation:jelly .55s cubic-bezier(.34,1.4,.4,1)}
+.card,.bubble,.inputwrap{border-radius:30px}
+/* 气泡靠头像上角小圆角，其余三角大圆角 */
+.them .bubble{border-radius:8px 30px 30px 30px}
+.me .bubble{border-radius:30px 8px 30px 30px}
+.card,.bubble,.setcard,.empty,.readonly{overflow:clip;background-clip:padding-box}
+.them .bubble,.card{box-shadow:0 6px 0 rgba(11,111,180,.16),0 14px 28px rgba(11,111,180,.16),inset 0 3px 0 rgba(255,255,255,.95),inset 0 -7px 14px rgba(21,153,220,.10)}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .gate-rainy{animation:none!important}
+}
+
+
+/* 固定头部：内容居中限宽，背景层全宽伪元素渐变融入背景图，不遮内容 */
+.topfixed{position:fixed;top:0;left:0;right:0;z-index:16;padding:78px max(16px,calc((100vw - 560px)/2 + 16px)) 2px}
+/* 头部背景完全不透明（alpha=1）遮住滚动消息，渐隐只在图标行下方44px过渡带 */
+.topfixed::before{content:'';position:absolute;left:0;right:0;top:0;bottom:-44px;z-index:-1;pointer-events:none;
+background:none}
+
+.topbar{position:fixed;top:0;left:0;right:0;z-index:20;max-width:560px;margin:0 auto;
+display:flex;justify-content:space-between;align-items:flex-start;padding:24px 14px 0;pointer-events:none}
+.topbar>*{pointer-events:auto}
+.backbtn{border:0;cursor:pointer;background:linear-gradient(180deg,#fff,#e3f4fd);
+color:var(--sea-d);font-size:15px;font-weight:900;padding:8px 16px 8px 10px;border-radius:999px;
+display:flex;align-items:center;gap:4px;
+box-shadow:0 5px 0 #9fd9f5,0 10px 18px rgba(11,111,180,.3),inset 0 3px 0 #fff}
+.backbtn img{width:26px;height:26px;object-fit:contain}
+.backbtn:active{transform:translateY(4px);box-shadow:0 1px 0 #9fd9f5}
+.homewrap{text-align:center;padding-top:6px}
+.home-rainy{width:228px;margin:2px auto 0;position:relative;animation:floaty 3.4s ease-in-out infinite;cursor:pointer}
+.home-rainy::after{content:'';position:absolute;left:14%;right:14%;bottom:-4px;height:20px;border-radius:50%;
+background:radial-gradient(ellipse at center,rgba(11,80,130,.38),rgba(11,80,130,0) 70%);filter:blur(6px);z-index:-1}
+.home-rainy img{width:100%;display:block;animation:blinkSquash 4.6s ease-in-out infinite;transform-origin:50% 92%}
+
+.settingsbtn{border:0;background:none;box-shadow:none;cursor:pointer;
+display:flex;flex-direction:column;align-items:center;gap:0;padding:0;font-size:11px;line-height:13px;font-weight:900;color:#fff;
+text-shadow:0 2px 5px rgba(11,80,130,.65)}
+.settingsbtn img{width:46px;height:46px;object-fit:contain}
+.settingsbtn:active{transform:translateY(4px) scale(.94,.92)}
+
+.settings-page{padding:4px 2px 8px}
+.settings-page .pagetitle{color:#fff;text-shadow:0 2px 8px rgba(11,80,130,.55);margin:6px 0 2px}
+.bottomrow{display:flex;gap:10px;margin:14px 0 2px}.bottomrow .installbtn{flex:1}
+.setgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.setcard{background:var(--surface);border-radius:26px;padding:16px 14px;box-shadow:inset 0 3px 0 #fff,0 5px 0 rgba(11,111,180,.14)}
+.setcard h3{margin:0 0 10px;font-size:16px;text-align:center;color:var(--sea-d)}
+.setcard label{margin-top:10px}
+.setwide{grid-column:1/-1}
+
+/* 拍照 icon 按压与栏目 icon 统一：下沉压扁，松开弹性回弹，无投影 */
+
+/* 三个独立页面：设置 / 记忆 / Rainy 专属页 */
+.pagecard{background:rgba(255,253,244,.96);border-radius:32px;padding:20px 18px 22px;margin-top:14px;
+box-shadow:0 6px 0 rgba(11,111,180,.16),0 14px 28px rgba(11,111,180,.16),inset 0 3px 0 rgba(255,255,255,.95),inset 0 -7px 14px rgba(21,153,220,.10)}
+.pagetitle{text-align:center;font-size:24px;font-weight:900;margin:2px 0 4px;color:var(--sea-d)}
+.pagesub{text-align:center;margin:0 0 4px}
+.rainy-page{text-align:center}
+.rainy-big{width:238px;max-width:72vw;margin:2px auto 0;position:relative;animation:floaty 3.4s ease-in-out infinite}
+.rainy-big::after{content:'';position:absolute;left:14%;right:14%;bottom:-4px;height:20px;border-radius:50%;
+background:radial-gradient(ellipse at center,rgba(11,80,130,.38),rgba(11,80,130,0) 70%);filter:blur(6px);z-index:-1}
+.rainy-big img{width:100%;display:block;animation:blinkSquash 4.6s ease-in-out infinite;transform-origin:50% 92%}
+.rainy-status{font-size:19px;font-weight:900;line-height:1.55;margin-top:16px}
+.statgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;text-align:center;margin-top:16px}
+.statgrid>div{background:var(--surface);border-radius:20px;padding:12px 4px;box-shadow:inset 0 3px 0 #fff,0 4px 0 rgba(11,111,180,.12)}
+.statgrid b{display:block;font-size:19px;font-weight:900;color:var(--sea-d)}
+.statgrid span{font-size:13px;font-weight:800;color:var(--muted)}
+
+/* 底部导航：五栏，聊天居中放大；无投影，边缘干净，按压统一 */
+.bottomnav{position:fixed;left:0;right:0;bottom:0;z-index:22;max-width:560px;margin:0 auto;
+display:grid;grid-template-columns:repeat(5,1fr);align-items:end;
+padding:26px 10px calc(8px + env(safe-area-inset-bottom));
+background:none}
+.bottomnav .topbtn{height:94px;justify-content:flex-end;padding:0 0 8px;filter:none;box-shadow:none}
+.bottomnav .topbtn .ic{width:50px;height:50px;margin:0 auto 2px;filter:none;box-shadow:none;transition:width .32s cubic-bezier(.34,1.9,.4,1),height .32s cubic-bezier(.34,1.9,.4,1)}
+.bottomnav .topbtn.on .ic{width:76px;height:76px;margin-bottom:0}
+.bottomnav .topbtn.on{font-weight:900}
+
+/* 主页：上悬浮气泡信息卡，中小岛图（后续换视频背景），下底部导航 */
+.homewrap{padding:0 0 8px}
+.islandscene{position:relative;border-radius:36px;overflow:hidden;margin-top:2px;
+box-shadow:0 6px 0 rgba(11,111,180,.16),0 16px 32px rgba(11,111,180,.20)}
+.islandscene>img{width:100%;display:block;aspect-ratio:9/13.5;object-fit:cover;object-position:50% 62%}
+.islandscene video{width:100%;display:block;aspect-ratio:9/13.5;object-fit:cover;object-position:50% 72%}
+.bubblecard{position:absolute;left:14px;right:14px;top:14px;text-align:left;
+background:rgba(255,253,244,.94);border-radius:8px 28px 28px 28px;padding:14px 16px 12px;
+box-shadow:0 5px 0 rgba(11,111,180,.14),inset 0 3px 0 #fff;animation:floaty 4.2s ease-in-out infinite}
+.bubblecard .say{font-size:16px;font-weight:900;line-height:1.5}
+.bubblestats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center;margin-top:10px}
+.bubblestats>div{background:var(--surface);border-radius:16px;padding:8px 2px;box-shadow:inset 0 3px 0 #fff,0 3px 0 rgba(11,111,180,.12)}
+.bubblestats b{display:block;font-size:16px;font-weight:900;color:var(--sea-d)}
+.bubblestats span{font-size:12px;font-weight:800;color:var(--muted)}
+.bubblecard .wline{margin-top:9px;text-align:center;font-size:13px;font-weight:800;color:var(--muted)}
+.bottomnav .topbtn.on::after{bottom:0}
+
+/* Rainy 真实视频动作：透明 WebM 循环，替代图片微变形 */
+.home-rainy,.rainy-big{animation:none}
+.home-rainy video,.rainy-big video{width:100%;display:block;background:transparent}
+.home-rainy img,.rainy-big img{animation:none}
+
+/* bottom-nav-composer-fix:start */
+.bottomnav{max-width:none;margin:0;
+padding-left:max(10px,calc((100vw - 560px)/2 + 10px));
+padding-right:max(10px,calc((100vw - 560px)/2 + 10px));
+background:none}
+.inputbar{bottom:calc(142px + env(safe-area-inset-bottom))}
+body[data-view="chat"] .wrap{padding-bottom:calc(304px + env(safe-area-inset-bottom))}
+.home-rainy,.rainy-big{background:transparent}
+.home-rainy video,.rainy-big video{background:transparent}
+/* bottom-nav-composer-fix:end */
+
+/* mask-scroll-fix:start */
+/* 无色块遮罩：滚动容器自身上下羽化，透出真实背景图 */
+body[data-view]{overflow:hidden;height:100dvh}
+#view{position:fixed;z-index:10;overflow-y:auto;overscroll-behavior:contain;
+-webkit-overflow-scrolling:touch;scrollbar-width:none;
+left:max(0px,calc((100vw - 560px)/2));right:max(0px,calc((100vw - 560px)/2));
+top:242px;bottom:136px;padding:56px 16px;
+-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 56px,#000 calc(100% - 56px),transparent 100%);
+mask-image:linear-gradient(180deg,transparent 0,#000 56px,#000 calc(100% - 56px),transparent 100%)}
+#view::-webkit-scrollbar{display:none}
+body[data-view="chat"] #view{bottom:calc(224px + env(safe-area-inset-bottom))}
+.topfixed::before{background:none}
+.bottomnav{background:none}
+.fadeband,.chatshield{display:none!important}
+body[data-view="home"] .wrap{padding-bottom:132px}
+.islandscene{height:calc(100dvh - 292px);max-height:560px;min-height:380px}
+.islandscene>img,.islandscene video{height:100%;aspect-ratio:auto}
+/* mask-scroll-fix:end */
+
+/* home-fullscreen-video:start */
+/* 主页：小岛视频全屏背景层，无卡片边框包裹；气泡卡/导航/设置悬浮其上 */
+.homebg{position:fixed;inset:0;z-index:1;cursor:pointer;background:#3ec6f3}
+.homebg video{width:100%;height:100%;display:block;object-fit:cover;object-position:50% 72%}
+body[data-view="home"] .homewrap{position:fixed;z-index:5;left:0;right:0;top:0;
+max-width:560px;margin:0 auto;padding:84px 16px 0;pointer-events:none}
+body[data-view="home"] .bubblecard{position:relative;left:auto;right:auto;top:auto;pointer-events:auto}
+.homehint{position:fixed;z-index:5;left:0;right:0;bottom:calc(124px + env(safe-area-inset-bottom));
+text-align:center;pointer-events:none}
+/* 卡片不晃动：气泡信息卡及全站卡片静止，按钮按压动画保留 */
+.bubblecard,.card,.bubble,.pagecard,.setcard,.summary,.empty,.readonly,.statgrid>div,.bubblestats>div{animation:none!important}
+/* home-fullscreen-video:end */
+/* home-card-bubble:start */
+/* 信息卡压矮、字加大 */
+body[data-view="home"] .homewrap{padding:68px 14px 0}
+body[data-view="home"] .bubblecard{padding:10px 14px 9px;border-radius:8px 24px 24px 24px}
+.bubblecard .say{font-size:18px;line-height:1.35}
+.bubblestats{margin-top:7px;gap:7px}
+.bubblestats>div{padding:5px 2px;border-radius:14px}
+.bubblestats b{font-size:19px;line-height:1.1}
+.bubblestats span{display:block;font-size:13px;line-height:1.2}
+.bubblecard .wline{margin-top:6px;font-size:15px}
+/* 人物旁悬浮对话气泡（静止不晃，按压回弹） */
+.rainybubble{position:fixed;z-index:6;left:calc(50% + 64px);top:53dvh;max-width:116px;
+border:0;cursor:pointer;font-family:inherit;text-align:left;
+background:rgba(255,253,244,.96);color:var(--text);border-radius:22px 22px 22px 8px;
+padding:10px 12px;font-size:15.5px;font-weight:900;line-height:1.35;
+box-shadow:0 5px 0 rgba(11,111,180,.16),inset 0 3px 0 #fff;
+transition:transform .18s cubic-bezier(.34,1.8,.5,1)}
+.rainybubble::before{content:'';position:absolute;left:-6px;bottom:16px;width:15px;height:15px;
+background:rgba(255,253,244,.96);transform:rotate(45deg);border-radius:3px;z-index:-1}
+.rainybubble:active{transform:translateY(3px) scale(.96)}
+/* home-card-bubble:end */
+/* home-card-bubble-pos:start */
+/* 顶部数据卡下移，离开屏幕顶边 */
+body[data-view="home"] .homewrap{padding:106px 14px 0}
+/* 人物旁气泡：改窄、移到人物右上方空处，小尾巴指向她，不挡脸和身体 */
+.rainybubble{left:calc(50% + 92px);top:45dvh;width:86px;max-width:86px;
+padding:8px 7px;font-size:14px;line-height:1.4;text-align:center;
+border-radius:20px 20px 20px 8px}
+.rainybubble::before{left:-5px;bottom:14px;width:13px;height:13px}
+@media (max-width:380px){.rainybubble{left:auto;right:10px}}
+/* home-card-bubble-pos:end */
+/* bg-crossfade:start */
+/* 离开主页：视频背景克隆层在静态背景之上淡出（静态图始终在底层，不闪白） */
+.bgfadeout{position:fixed;inset:0;z-index:2;pointer-events:none;cursor:default;
+transition:opacity .55s ease-in-out}
+.bgfadeout video{width:100%;height:100%;display:block;object-fit:cover;object-position:50% 72%}
+/* 返回主页：视频背景在静态图之上淡入 */
+@keyframes bgin{from{opacity:0}to{opacity:1}}
+.homebg.bgin{animation:bgin .55s ease-in-out both}
+/* 页面内容同步轻淡入（底部导航保持稳定不闪） */
+@keyframes pagein{from{opacity:0}to{opacity:1}}
+body.pagein .topbar,body.pagein .homewrap,body.pagein .rainybubble,
+body.pagein .topfixed,body.pagein #view,body.pagein .inputbar,
+body.pagein .switcher,body.pagein .readonly{
+animation:pagein .45s ease both}
+@media (prefers-reduced-motion:reduce){
+.bgfadeout{transition:none}.homebg.bgin,body.pagein .topbar,body.pagein .homewrap,
+body.pagein .rainybubble,body.pagein .topfixed,body.pagein #view,
+body.pagein .inputbar{animation:none}}
+/* bg-crossfade:end */
+/* no-topcard-keyboard:start */
+/* 今日信息只在主页气泡卡；子页不再置顶重复卡，内容区上移补位 */
+:root{--kb:0px;--vvh:100dvh}
+body{min-height:100dvh}
+body[data-view]{height:var(--vvh,100dvh);position:fixed;inset:0;width:100%}
+body[data-view]:not([data-view="home"]) .wrap{padding-top:84px}
+.topfixed{display:none!important}
+/* 键盘：--kb 为键盘占高（iOS 布局视口不缩时由 visualViewport 算出；
+   Android resizes-content 时布局已缩、--kb=0，靠 kb-open 类收起导航） */
+.inputbar{bottom:calc(142px + env(safe-area-inset-bottom) + var(--kb));transition:bottom .25s ease}
+.bottomnav{transition:opacity .2s ease,visibility .2s}
+body.kb-open .inputbar{bottom:calc(var(--kb) + 10px)}
+body.kb-open .bottomnav{opacity:0;visibility:hidden;pointer-events:none}
+.modal .sheet{max-height:calc(var(--vvh,100dvh) * .88);margin-bottom:var(--kb);transition:margin-bottom .25s ease}
+.toast{bottom:calc(308px + var(--kb))}
+body.kb-open .toast{bottom:calc(var(--kb) + 96px)}
+/* no-topcard-keyboard:end */
+
+/* smooth-home:start */
+/* 持久背景层：只动画 opacity（合成层），页面切换不重建不重解码 */
+.homebg{opacity:0;pointer-events:none;transition:opacity .6s ease;
+will-change:opacity;contain:layout paint;transform:translateZ(0)}
+body[data-view="home"] .homebg{opacity:1;pointer-events:auto}
+.homebg video{transform:translateZ(0)}
+/* 去掉内容淡入动画：大面积 masked 滚动层做 opacity 动画必闪 */
+body.pagein .topbar,body.pagein .homewrap,body.pagein #view,
+body.pagein .inputbar,body.pagein .switcher,
+body.pagein .readonly{animation:none!important}
+.rainybubble{display:none!important}
+/* 导航 icon：transform 缩放代替宽高动画，不引发布局 */
+.bottomnav .topbtn .ic{transition:transform .3s cubic-bezier(.34,1.6,.4,1);
+transform-origin:50% 100%;will-change:transform}
+.bottomnav .topbtn.on .ic{width:50px;height:50px;margin-bottom:2px;transform:scale(1.52)}
+/* 键盘跟随：位置直接跟 visualViewport，不叠过渡动画打架 */
+.inputbar{transition:none}
+.bottomnav{transition:opacity .18s ease,visibility .18s}
+/* 主页数据：四个悬浮小数据签，无大卡片、无解释句 */
+.homestats{display:grid;grid-template-columns:1fr 1fr;gap:10px;pointer-events:none}
+.homestat{background:rgba(255,253,244,.92);border-radius:22px;padding:11px 8px;
+display:flex;align-items:baseline;justify-content:center;gap:6px;white-space:nowrap;
+box-shadow:0 4px 0 rgba(11,111,180,.14),inset 0 3px 0 #fff}
+.homestat span{font-size:13px;font-weight:800;color:var(--muted)}
+.homestat b{font-size:21px;font-weight:900;color:var(--sea-d);line-height:1}
+.homestat b small{font-size:12px;font-weight:800;color:var(--muted);margin-left:1px}
+@media (prefers-reduced-motion:reduce){.homebg{transition:none}
+.bottomnav .topbtn .ic{transition:none}}
+/* smooth-home:end */
+/* home-clay-digits:start */
+.homestats{display:none!important}
+.homehero{display:grid;grid-template-columns:1fr 1fr;align-items:start;
+padding:2px 8px 0;pointer-events:none}
+.herogroup{display:flex;justify-content:center;width:100%;transform:none}
+.herogroup.eat,.herogroup.lost{transform:none;margin-top:0}
+.heroblock{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.herolabel{display:flex;align-items:center;justify-content:flex-start;min-height:25px;
+background:rgba(255,253,244,.94);border-radius:999px;padding:2px 11px;margin-left:2px;
+font-size:13px;font-weight:900;color:var(--sea-d);letter-spacing:2px;line-height:1;
+box-shadow:0 3px 0 rgba(11,111,180,.16),inset 0 2px 0 #fff}
+.heronumrow{display:flex;align-items:flex-end;justify-content:flex-start;
+height:46px;line-height:0}
+.heronum{display:flex;align-items:flex-end;justify-content:flex-start;line-height:0}
+.heronum img{display:block;height:44px;width:auto;transform:none;
+filter:drop-shadow(0 2px 0 rgba(11,111,180,.16))}
+.heronum img+img{margin-left:-4px}
+.heronum.long img{height:35px}
+.heronum.long img.dot{height:12px}
+/* 首页已吃/已减数字一样大（不因位数多缩小） */
+.homehero .heronum img,.homehero .heronum.long img{height:44px}
+.homehero .heronum img.dot,.homehero .heronum.long img.dot{height:14px}
+.heronum img.dot{height:14px;margin:0 -2px 2px}
+.heronum img:nth-child(odd),.heronum img:nth-child(even){transform:none}
+.herounit{flex:none;white-space:nowrap;font-size:14px;font-weight:900;color:#fff;margin:0 0 5px 3px;
+line-height:1;text-shadow:0 2px 0 rgba(11,111,180,.45)}
+.herosub{display:flex;align-items:center;justify-content:flex-start;min-height:24px;
+background:transparent;border:0;border-radius:0;padding:0 0 0 2px;
+font-size:13px;font-weight:900;color:#fff;white-space:nowrap;box-shadow:none;
+text-shadow:0 1px 0 rgba(11,111,180,.62),0 0 7px rgba(11,111,180,.38)}
+.herosub b{color:#ffe29a;font-size:14px;margin:0 3px}
+/* home-clay-digits:end */
+
+
+
+
+
+/* chat-top:start */
+/* 聊天滚动区：顶部不再羽化半隐藏，消息完整显示（底部羽化保留） */
+body[data-view="chat"] #view{padding-top:10px;
+-webkit-mask-image:linear-gradient(180deg,#000 0,#000 calc(100% - 56px),transparent 100%);
+mask-image:linear-gradient(180deg,#000 0,#000 calc(100% - 56px),transparent 100%)}
+/* chat-top:end */
+
+/* chat-feather-small:start */
+/* 子页滚动区羽化压低：56 -> 32px，留白同步 */
+#view{padding:32px 16px;
+-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 32px,#000 calc(100% - 32px),transparent 100%);
+mask-image:linear-gradient(180deg,transparent 0,#000 32px,#000 calc(100% - 32px),transparent 100%)}
+/* 聊天：顶部半隐藏保留但只剩约 24px 小羽化，底部 36px */
+body[data-view="chat"] #view{padding-top:24px;padding-bottom:36px;
+-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 24px,#000 calc(100% - 36px),transparent 100%);
+mask-image:linear-gradient(180deg,transparent 0,#000 24px,#000 calc(100% - 36px),transparent 100%)}
+/* chat-feather-small:end */
+
+/* keyboard-flicker:start */
+:root{--sab:env(safe-area-inset-bottom,0px)}
+body{background:#7fdcff;background-attachment:scroll}
+body::before{inset:auto;top:0;left:0;width:100vw;height:var(--bgh,100lvh);
+transform:translateZ(0);will-change:transform;contain:strict}
+.homebg{inset:auto;top:0;left:0;width:100vw;height:var(--bgh,100lvh)}
+body[data-view]{height:var(--bgh,100lvh)}
+.inputbar{bottom:calc(142px + env(safe-area-inset-bottom));will-change:transform}
+body.kb-open .inputbar{bottom:calc(142px + env(safe-area-inset-bottom))}
+.bottomnav{transition:none;will-change:transform}
+body.kb-open .bottomnav{opacity:1;visibility:visible;pointer-events:none}
+.modal .sheet{max-height:88lvh;margin-bottom:0;transition:none;will-change:transform}
+.toast{bottom:308px}
+body.kb-open .toast{bottom:308px}
+/* keyboard-flicker:end */
+
+/* reentry-state:start */
+/* #view 默认位置与 fitView 结果一致，重建后 fitView 前不跳位不半隐藏 */
+#view{top:76px;transform:translateZ(0)}
+/* reentry-state:end */
+/* rainy-nav:start */
+/* 底部中间 Rainy：透明小人视频 icon，无框无投影；当前页沿用放大规则 */
+.bottomnav .rainy-nav .rainy-ic{width:48px;height:60px;margin:0 auto -2px;
+display:flex;align-items:flex-end;justify-content:center;overflow:visible;
+pointer-events:none;background:transparent;filter:none;box-shadow:none}
+.bottomnav .rainy-nav .rainy-ic video{display:block;width:100%;height:100%;
+object-fit:contain;object-position:50% 100%;background:transparent;
+pointer-events:none}
+.bottomnav .rainy-nav.on .rainy-ic{width:48px;height:60px;margin-bottom:-2px;
+transform:scale(1.42)}
+@media (prefers-reduced-motion:reduce){
+.bottomnav .rainy-nav .rainy-ic{transition:none}}
+/* rainy-nav:end */
+
+
+
+/* nav-weight-history:start */
+/* 底部菜单无文字；中间 Rainy 为其他 icon 两倍大，向上溢出突出 */
+.bottomnav .topbtn{font-size:0;line-height:0}
+.bottomnav .rainy-nav .rainy-ic{width:96px;height:120px;margin:0 auto -4px}
+.bottomnav .rainy-nav.on .rainy-ic{width:96px;height:120px;margin-bottom:-4px;transform:scale(1.08)}
+/* 历史日历放大 */
+.cal{gap:7px}
+.cal div{font-size:19px;padding:13px 0;min-height:60px;border-radius:18px}
+.cal .hd{font-size:16px;min-height:34px;padding:6px 0}
+.cal .dot{width:8px;height:8px;min-height:8px;max-height:8px;flex-basis:8px}
+/* 体重独立页 */
+.weight-hero{text-align:center;padding:26px 18px 22px}
+.weight-hero .wlabel{font-size:16px;font-weight:900;color:var(--muted);letter-spacing:3px}
+.weight-inputrow{display:flex;align-items:baseline;justify-content:center;gap:8px;margin-top:8px}
+.weight-inputrow input{width:190px;border:0;background:none;box-shadow:none;text-align:center;
+font-size:64px;font-weight:900;color:var(--sea-d);line-height:1;padding:0}
+.weight-inputrow input:focus{outline:none}
+.weight-inputrow .wunit{font-size:20px;font-weight:900;color:var(--muted)}
+.weight-step{display:flex;justify-content:center;gap:12px;margin-top:14px}
+.weight-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:14px;text-align:center}
+.weight-stats>div{background:rgba(255,253,244,.96);border-radius:22px;padding:14px 4px;
+box-shadow:0 4px 0 rgba(11,111,180,.14),inset 0 3px 0 #fff}
+.weight-stats b{display:block;font-size:20px;font-weight:900;color:var(--sea-d);line-height:1.25}
+.weight-stats span{font-size:13px;font-weight:800;color:var(--muted)}
+.weight-list{margin-top:14px;padding:8px 18px}
+.weight-row{display:flex;align-items:center;justify-content:space-between;
+padding:13px 2px;border-bottom:1px solid #e3f2fa;font-size:16px}
+.weight-row:last-child{border-bottom:0}
+.weight-row .wd{font-weight:800;color:var(--muted)}
+.weight-row .wk{font-size:19px;font-weight:900;color:var(--sea-d)}
+.weight-row .wdf{font-weight:900;min-width:64px;text-align:right}
+.weight-row .wdf.down{color:#1599dc}.weight-row .wdf.up{color:#ff7a59}
+/* nav-weight-history:end */
+
+/* phone-width:start */
+/* 电脑端：固定手机宽高比 390x844，等比缩放居中，容器外网页灰色 */
+:root{--phone-w:100vw;--phone-h:100dvh;--phone-left:0px;--phone-top:0px;--phone-bottom:0px}
+html{background:#7fdcff}
+body::before{left:var(--phone-left);right:auto;width:var(--phone-w)}
+.homebg,.bgfadeout{left:var(--phone-left);right:auto;width:var(--phone-w)}
+.wrap{width:var(--phone-w);max-width:560px;margin:0 auto}
+.topbar{left:var(--phone-left);right:var(--phone-left);width:auto;max-width:none;margin:0}
+.topfixed{left:var(--phone-left);right:var(--phone-left);
+padding-left:16px;padding-right:16px}
+#view{left:var(--phone-left);right:var(--phone-left);width:auto}
+body[data-view="home"] .homewrap{left:var(--phone-left);right:var(--phone-left);
+width:auto;max-width:none;margin:0}
+.bottomnav{left:var(--phone-left);right:var(--phone-left);width:auto;max-width:none;
+margin:0;padding-left:10px;padding-right:10px}
+.inputbar{left:var(--phone-left);right:var(--phone-left);width:auto}
+.inputbar .inner{max-width:none}
+.modal{left:var(--phone-left);right:var(--phone-left);width:auto}
+.sheet{width:100%;max-width:560px}
+.homehint{left:var(--phone-left);right:var(--phone-left)}
+@media (min-width:700px){
+:root{
+--phone-h:min(100dvh,calc(100vw * 844 / 390));
+--phone-w:calc(var(--phone-h) * 390 / 844);
+--phone-left:calc((100vw - var(--phone-w)) / 2);
+--phone-top:calc((100dvh - var(--phone-h)) / 2);
+--phone-bottom:calc((100dvh - var(--phone-h)) / 2)}
+html,body{background:#e7e7e7}
+body::before,.homebg,.bgfadeout{top:var(--phone-top);left:var(--phone-left);
+right:auto;width:var(--phone-w);height:var(--phone-h);
+border-radius:36px;overflow:hidden}
+.wrap{position:fixed;left:var(--phone-left);top:var(--phone-top);
+width:var(--phone-w);height:var(--phone-h);max-width:none;margin:0;
+overflow:hidden;border-radius:36px;z-index:5}
+body:not([data-view]) .wrap{overflow-y:auto;scrollbar-width:none;
+padding-top:30px!important;padding-bottom:30px}
+body:not([data-view]) .wrap::-webkit-scrollbar{display:none}
+body[data-view] .wrap{pointer-events:none}
+body[data-view] .wrap>*{pointer-events:auto}
+body[data-view="home"] .homewrap{pointer-events:none}
+.topbar{top:var(--phone-top)}
+.topfixed{top:var(--phone-top)}
+body[data-view="home"] .homewrap{top:var(--phone-top)}
+#view{top:calc(var(--phone-top) + 76px);bottom:calc(var(--phone-bottom) + 136px)}
+body[data-view="chat"] #view{bottom:calc(var(--phone-bottom) + 224px)}
+.bottomnav{bottom:var(--phone-bottom)}
+.inputbar{bottom:calc(var(--phone-bottom) + 142px + env(safe-area-inset-bottom))}
+body.kb-open .inputbar{bottom:calc(var(--phone-bottom) + 142px + env(safe-area-inset-bottom))}
+.modal{top:var(--phone-top);bottom:var(--phone-bottom);
+border-radius:36px;overflow:hidden}
+.sheet{max-width:var(--phone-w);max-height:calc(var(--phone-h) * .88)}
+.toast{bottom:calc(var(--phone-bottom) + 308px)}
+body.kb-open .toast{bottom:calc(var(--phone-bottom) + 308px)}
+.homehint{bottom:calc(var(--phone-bottom) + 124px)}
+.islandscene{height:calc(var(--phone-h) - 292px)}
+.rainy-big{max-width:calc(var(--phone-w) * .72)}
+body::after{content:"";position:fixed;top:var(--phone-top);left:var(--phone-left);
+width:var(--phone-w);height:var(--phone-h);border-radius:36px;
+pointer-events:none;z-index:44;
+box-shadow:0 0 0 1px rgba(0,0,0,.08),0 24px 70px rgba(0,0,0,.30),
+inset 0 0 0 1px rgba(255,255,255,.35)}
+}
+/* phone-width:end */
+
+/* pwa-install:start */
+.installbtn{border:0;cursor:pointer;display:inline-flex;align-items:center;gap:7px;
+background:linear-gradient(180deg,#fff,#e3f4fd);color:var(--sea-d);
+font-size:14px;font-weight:900;padding:6px 14px 6px 7px;border-radius:999px;
+box-shadow:0 5px 0 #9fd9f5,0 10px 18px rgba(11,111,180,.28),inset 0 3px 0 #fff;
+transition:transform .32s cubic-bezier(.34,1.9,.4,1),box-shadow .18s ease}
+.installbtn img{width:30px;height:30px;border-radius:50%;object-fit:cover;display:block}
+.installbtn:active{transform:translateY(4px) scale(.97,.94);box-shadow:0 1px 0 #9fd9f5}
+.installwrap{text-align:center;margin-top:16px}
+.installbtn.wide{width:100%;justify-content:center;padding:8px 14px;font-size:16px}
+.installbtn.wide img{width:38px;height:38px}
+.installguide{line-height:1.75;font-size:16px}
+.installguide b{color:var(--sea-d)}
+/* pwa-install:end */
+
+/* gate-redesign:start */
+/* 登录页背景：强模糊（r18 小图） */
+body:not([data-view])::before{background-image:url(/assets/080cd9132352.webp)}
+.gate{position:fixed;left:var(--phone-left);right:var(--phone-left);
+top:var(--phone-top);height:var(--phone-h);z-index:6;overflow-y:auto;
+scrollbar-width:none;display:flex;flex-direction:column;align-items:center;
+padding:calc(var(--phone-h) * .035) 22px 14px;border-radius:36px}
+.gate::-webkit-scrollbar{display:none}
+.gate-rainy-video{height:min(500px,calc(var(--phone-h) * .58));width:auto;
+max-width:94%;display:block;background:transparent;flex:none;
+margin-top:calc(var(--phone-h) * .01);margin-bottom:-46px;
+transition:height .28s ease,margin-bottom .28s ease}
+/* 键盘弹出：小人缩小，与「你回来啦」对话框保留间距不重叠 */
+.gate.gate-kb .gate-rainy-video{height:min(430px,calc(var(--phone-h) * .52));
+margin-bottom:8px}
+.gate-intro{margin:auto 0 0;padding-top:14px;max-width:100%;text-align:center;color:#fff;
+font-size:13px;font-weight:700;line-height:1.6;letter-spacing:2px;white-space:nowrap;
+text-shadow:0 2px 6px rgba(11,111,180,.65)}
+.gate-intro span{display:block;white-space:nowrap}
+.gate-chat{width:100%;max-width:352px;margin-top:0}
+.gate-chat>.msg:first-child{margin-top:6px}
+.gate-chat .msg{margin:14px 0}
+.gate-chat .msg .avatar{width:52px;height:52px}
+.gate-chat .them .bubble{font-size:19px;font-weight:700;padding:16px 20px}
+.gate-chat .me .bubble{font-size:19px;font-weight:700;max-width:78%;padding:16px 20px}
+.gate-inputrow{display:flex;justify-content:flex-end;margin:14px 0}
+.gate-inputbubble{display:flex;align-items:center;gap:8px;width:min(68%,252px);
+background:linear-gradient(180deg,#4fc9f7,#1599dc);color:#fff;
+border-radius:34px 10px 34px 34px;padding:10px 10px 10px 22px;
+box-shadow:0 5px 0 rgba(11,111,180,.45),0 10px 18px rgba(11,111,180,.25),
+inset 0 3px 0 rgba(255,255,255,.5)}
+.gate-inputbubble input{flex:1;min-width:0;border:0;background:none;outline:none;
+color:#fff;font-size:19px;font-weight:700;padding:11px 0}
+.gate-inputbubble input::placeholder{color:rgba(255,255,255,.78);font-weight:700}
+.gate-send{flex:none;width:48px;height:48px;border:0;border-radius:50%;
+cursor:pointer;background:linear-gradient(180deg,#fff,#e3f4fd);color:var(--sea-d);
+font-size:20px;font-weight:900;box-shadow:0 4px 0 #9fd9f5,inset 0 3px 0 #fff;
+transition:transform .32s cubic-bezier(.34,1.9,.4,1),box-shadow .18s ease}
+.gate-send:active{transform:translateY(4px) scale(.94,.92);box-shadow:0 1px 0 #9fd9f5}
+.gate-err{width:fit-content;max-width:100%;margin:8px auto 0;padding:7px 18px;
+border-radius:999px;background:rgba(255,122,89,.95);color:#fff;
+font-size:14px;font-weight:800;text-align:center;
+box-shadow:0 4px 0 rgba(194,74,40,.55)}
+.gate-err:empty{display:none}
+.gate-consent{margin-top:14px;background:rgba(255,253,244,.95);border-radius:24px;
+padding:13px 17px;box-shadow:0 5px 0 rgba(11,111,180,.16),inset 0 3px 0 #fff}
+.gate-consent label{display:flex;gap:9px;align-items:center;margin:10px 0 0;
+font-size:15px;color:var(--text)}
+.gate-consent input[type=checkbox]{width:22px;height:22px;flex:none}
+.gate-remembered{transition:opacity .65s ease,transform .65s ease}
+.gate-remembered.fade{opacity:0;transform:translateY(-8px)}
+/* gate-redesign:end */
+/* 设置页四按钮统一大小颜色 */
+.set-actions{display:flex;gap:9px}
+.set-action{flex:1!important;width:auto!important;height:56px;min-height:56px;padding:0 10px!important;
+display:inline-flex!important;align-items:center;justify-content:center;
+background:linear-gradient(180deg,#eaf8ff,#cdeffd)!important;color:var(--sea-d)!important;
+font-size:16px!important;font-weight:800!important;border-radius:999px!important;
+box-shadow:0 5px 0 #9fd9f5,0 10px 18px rgba(11,111,180,.18),inset 0 3px 0 #fff!important}
+
+/* pages-tighten:start */
+.homebg{cursor:default}
+#view .card{padding:16px 16px 14px;border-radius:26px}
+.pagecard{padding:16px 16px 18px;margin-top:10px;border-radius:28px}
+.cal{gap:5px}
+.cal div{font-size:16px;padding:8px 0;min-height:44px;border-radius:14px}
+.cal .hd{font-size:13px;min-height:24px;padding:4px 0}
+.cal .dot{width:7px;height:7px;padding:0;min-height:7px;max-height:7px;flex-basis:7px;margin-top:2px}
+.daylabel{margin:16px auto 8px;padding:6px 16px}
+.sentence{font-size:18px}
+.bars{height:72px;margin-top:10px}
+.weight-hero{padding:18px 16px 16px}
+.weight-inputrow input{font-size:54px}
+.weight-step{margin-top:8px}
+.weight-stats{gap:8px;margin-top:10px}
+.weight-stats>div{padding:10px 2px;border-radius:18px}
+.weight-stats b{font-size:18px}
+.weight-list{margin-top:10px;padding:4px 14px}
+.weight-row{padding:9px 2px;font-size:15px}
+.setgrid{gap:9px;margin-top:10px}
+.setcard{padding:12px;border-radius:22px}
+.setcard h3{margin-bottom:6px}
+.statgrid{gap:8px;margin-top:12px}
+.statgrid>div{padding:9px 2px;border-radius:18px}
+td,th{padding:9px 6px}
+/* 食物页：无大白框，每日热量 + 食物记录小行 */
+.foodday{margin:2px 2px 20px}
+.foodday-head{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
+.foodday-date{background:rgba(255,253,244,.94);color:var(--sea-d);border-radius:999px;
+padding:5px 13px;font-size:14px;font-weight:900;
+box-shadow:0 3px 0 rgba(11,111,180,.16),inset 0 2px 0 #fff}
+.foodday-total{font-size:23px;font-weight:900;color:#fff;line-height:1;
+text-shadow:0 2px 0 rgba(11,111,180,.45)}
+.foodday-total small{font-size:13px;margin-left:2px}
+.foodday-remain{font-size:13px;font-weight:800;color:#fff;
+text-shadow:0 1px 5px rgba(11,111,180,.65)}
+.foodday-macros{margin:7px 4px 9px;font-size:12.5px;font-weight:800;color:#fff;
+text-shadow:0 1px 5px rgba(11,111,180,.65)}
+.foodrow{display:flex;align-items:center;gap:10px;margin:7px 0;
+background:rgba(255,253,244,.93);border-radius:18px;padding:9px 13px;
+box-shadow:0 4px 0 rgba(11,111,180,.13),inset 0 2px 0 #fff}
+.foodrow .ftime{flex:none;width:76px;font-size:13px;font-weight:800;color:var(--muted)}
+.foodrow .fname{flex:1;min-width:0;font-size:15px;font-weight:700;line-height:1.35}
+.foodrow .fkcal{flex:none;font-size:15px;font-weight:900;color:var(--coral)}
+.foodrow .fpend{flex:none;font-size:12px;font-weight:900;color:#c24a28;
+background:#ffe3d9;border-radius:999px;padding:3px 9px}
+.foodempty{text-align:center;color:#fff;font-weight:800;font-size:16px;
+line-height:1.9;padding:36px 18px;text-shadow:0 2px 6px rgba(11,111,180,.6)}
+
+/* 体重页重排：仿首页顶部数据，无大白卡 */
+#view{padding-top:20px}
+.weight-top{display:grid;grid-template-columns:1fr 1fr;align-items:start;
+padding:2px 8px 0;margin-top:0}
+.weight-top .heroblock{gap:5px}
+.weight-top .weight-inputrow{margin-top:0;justify-content:flex-start;gap:3px}
+.weight-top .weight-inputrow input{width:106px;font-size:46px;font-weight:900;
+color:var(--coral);text-align:left;line-height:1;padding:0;
+text-shadow:0 2px 0 rgba(11,111,180,.18)}
+.weight-top .weight-inputrow input::-webkit-outer-spin-button,
+.weight-top .weight-inputrow input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.weight-top .weight-inputrow input{-moz-appearance:textfield;appearance:textfield}
+.weight-top .weight-inputrow .wunit{font-size:14px;font-weight:900;color:#fff;
+text-shadow:0 2px 0 rgba(11,111,180,.45);margin-bottom:7px}
+.weight-bignum{display:flex;align-items:flex-end;height:46px}
+.weight-actions{display:flex;align-items:center;gap:9px;margin:14px 4px 0}
+.weight-actions .btn{flex:1;padding:13px 10px}
+.weight-actions .stepbtn{flex:none;width:62px;padding:13px 0}
+.weight-key{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:16px 0 4px}
+.weight-key span{background:rgba(255,253,244,.94);color:var(--sea-d);border-radius:999px;
+padding:6px 14px;font-size:14px;font-weight:800;
+box-shadow:0 3px 0 rgba(11,111,180,.16),inset 0 2px 0 #fff}
+.weight-key b{font-size:16px;font-weight:900;color:var(--coral)}
+.weight-hist-title{text-align:center;font-size:17px;font-weight:900;color:#fff;
+margin:20px 0 10px;text-shadow:0 2px 5px rgba(11,111,180,.6)}
+.weight-hrow{display:grid;grid-template-columns:1fr 1fr 58px;align-items:center;
+margin:7px 2px;background:rgba(255,253,244,.93);border-radius:18px;
+padding:10px 16px;box-shadow:0 4px 0 rgba(11,111,180,.13),inset 0 2px 0 #fff}
+.weight-hrow .wd{font-weight:800;color:var(--muted);font-size:15px}
+.weight-hrow .wk{text-align:center;font-size:17px;font-weight:900;color:var(--sea-d)}
+.weight-hrow .wdf{text-align:right;font-weight:900;font-size:15px}
+.weight-hrow .wdf.down{color:#1599dc}.weight-hrow .wdf.up{color:#ff7a59}
+
+/* 趋势页：折线在上，文字小字在下，数字放大加粗；柱状图带日期 */
+.trend-text{margin-top:8px;font-size:15px;line-height:1.65;color:var(--muted);text-align:center}
+.trend-text b{font-size:18px;font-weight:900;color:var(--coral)}
+.bars{height:98px;align-items:stretch}
+.barcol{flex:1;display:flex;flex-direction:column;justify-content:flex-end;
+align-items:center;gap:5px;height:100%;min-width:0}
+.barcol .bar{width:100%;flex:none}
+.bardate{white-space:nowrap;font-size:11px;font-weight:800;color:var(--muted);line-height:1}
+.bardate.over{color:#ff7a59}
+.bardate.today{color:var(--sea-d);text-decoration:underline;text-underline-offset:2px}
+
+/* 补录昨天提示条 + 修改按钮靠右 */
+.backfill-pill{display:flex;align-items:center;justify-content:center;gap:10px;
+margin:0 auto 9px;width:fit-content;max-width:100%;
+background:rgba(255,253,244,.96);color:var(--sea-d);border-radius:999px;
+padding:7px 8px 7px 16px;font-size:13.5px;font-weight:800;
+box-shadow:0 4px 0 rgba(11,111,180,.16),inset 0 2px 0 #fff}
+.backfill-pill button{border:0;cursor:pointer;background:var(--sea);color:#fff;
+border-radius:999px;padding:5px 13px;font-size:13px;font-weight:900;
+box-shadow:0 3px 0 var(--sea-d)}
+.bubble .row,.analysis .row{justify-content:flex-end}
+
+.trend-title{text-align:center;font-weight:800;font-size:16px}
+.trend-legend{justify-content:center}
+
+/* 页面内相机取景 */
+.camera-overlay{position:fixed;left:var(--phone-left,0);top:var(--phone-top,0);
+width:var(--phone-w,100dvw);height:var(--phone-h,100dvh);z-index:60;background:#000;overflow:hidden}
+@media(min-width:700px){.camera-overlay{border-radius:36px}}
+.camera-overlay video{width:100%;height:100%;object-fit:cover;display:block}
+.camera-close{position:absolute;top:18px;left:18px;width:44px;height:44px;border:0;cursor:pointer;
+border-radius:50%;background:rgba(255,255,255,.92);color:#0b6fb4;font-size:22px;font-weight:900;
+box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.camera-shutter{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);
+width:76px;height:76px;border-radius:50%;border:5px solid #fff;cursor:pointer;
+background:rgba(255,255,255,.35);box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.camera-shutter::after{content:'';position:absolute;inset:6px;border-radius:50%;background:#fff}
+.camera-shutter:active{transform:translateX(-50%) scale(.93)}
+.camera-album{position:absolute;right:22px;bottom:44px;width:56px;height:56px;border:0;cursor:pointer;
+border-radius:18px;background:rgba(255,253,244,.96);padding:6px;
+box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.camera-album img{width:100%;height:100%;object-fit:contain}
+.camera-album:active{transform:scale(.93)}
+.budget-num{color:var(--sea);font-size:19px;font-weight:900;margin:0 5px}
+
+/* 相机与输入框横向对齐；输入框扁平无投影无厚度 */
+.inputbar .inner{align-items:center}
+.photobtn{width:64px;height:64px}
+.photobtn img{width:64px;height:64px}
+.inputwrap{min-height:64px;box-shadow:none;background:#fff}
+.inputwrap .sendbtn{box-shadow:none}
+
+/* 饭 icon 略放大与其它视觉一致 */
+/* 饭 icon 图内留白使视觉中心比其他高约4px，下移对齐水平线 */
+.bottomnav .topbtn.food-nav .ic{width:58px;height:58px;margin-bottom:-2px}
+.bottomnav .topbtn.food-nav.on .ic{margin-bottom:-4px}
+/* pages-tighten:end */
+/* home-video-nodownload:start */
+.homebg,.homebg video{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;
+-webkit-user-drag:none;touch-action:manipulation}
+.homebg video{pointer-events:none}
+.homebg video::-webkit-media-controls{display:none!important}
+/* home-video-nodownload:end */
+
+/* settings-kb-feather:start */
+/* 仅设置页键盘弹起时：底部半隐藏压到 10px，保存按钮不被羽化遮；
+   其他页面/无键盘时羽化高度不变 */
+body[data-view="settings"].kb-open #view{padding-bottom:12px;
+-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 32px,#000 calc(100% - 10px),transparent 100%);
+mask-image:linear-gradient(180deg,transparent 0,#000 32px,#000 calc(100% - 10px),transparent 100%)}
+/* settings-kb-feather:end */
+
+/* refresh-bg:start */
+body[data-view="home"] .homebg{background-image:url(/assets/e621e0a466e8.webp);background-size:cover;background-position:50% 72%}
+/* refresh-bg:end */
+.tdots i{font-style:normal;animation:tblink 1.2s infinite}.tdots i:nth-child(2){animation-delay:.2s}.tdots i:nth-child(3){animation-delay:.4s}@keyframes tblink{0%,60%,100%{opacity:.2}30%{opacity:1}}
+</style>
+</head>
+<body>
+<div class="homebg" id="homeBg" onclick="homeBgClick(event)" oncontextmenu="return false" ondragstart="return false"><video id="homeBgVideo" muted loop playsinline preload="auto" draggable="false" controlsList="nodownload noplaybackrate noremoteplayback" disablePictureInPicture disableRemotePlayback oncontextmenu="return false" aria-label="Rainy 站在小岛上挥手"></video></div>
+<div class="wrap" id="app"><div class="gate"><p class="gate-intro" style="margin-top:38vh">好好吃饭 慢慢变轻</p></div></div>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shParts=()=>Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
+const todayStr=()=>{const p=shParts();return p.year+'-'+p.month+'-'+p.day};
+const timeStr=()=>{const p=shParts();return p.hour+':'+p.minute};
+function mealTypeByHour(h){return h<10?'早餐':h<14?'午餐':h<17?'加餐':h<21?'晚餐':'夜宵'}
+const AGENT_NAME='Rainy';
+const ASSETS={avatar:'/assets/7faaae1df292.webp',rainy:'/assets/a519a4e36a93.webp',camera:'/assets/f8fb1925a9a1.webp',chat:'/assets/185d9a8ef333.webp',trend:'/assets/65a71d1dba23.webp',scale:'/assets/2663b17d4986.webp',calendar:'/assets/1a695a121848.webp',food:'/assets/bcb5ae38adc8.webp',brain:'/assets/107e6afea462.webp'};
+ASSETS.islandVideo='/assets/4b77c6864725.mp4';
+ASSETS.islandHome='/assets/e621e0a466e8.webp';
+ASSETS.gear='/assets/eadab425cb1c.webp';ASSETS.back='/assets/8ac7f0d728c5.webp';
+ASSETS.rainyVideo='/assets/2cc1c42a03cc.webm';
+ASSETS.rainyVideoFast='/assets/a85038a50796.webm';
+ASSETS.rainyFinal='/assets/ec18e26b07ab.webp';
+ASSETS.clayDigits={"coral":{"0":"/assets/9b879d5b4686.webp","1":"/assets/c29eef209b44.webp","2":"/assets/7f7a6b127fa4.webp","3":"/assets/526c096ce5f6.webp","4":"/assets/ce888b81cfd7.webp","5":"/assets/b5ef0392c3fc.webp","6":"/assets/0593f2a27311.webp","7":"/assets/f2e6875fa316.webp","8":"/assets/7b13875e382e.webp","9":"/assets/9c198756cefa.webp",".":"/assets/6a899ec4d2bd.webp"}};
+const RAINY_SVG=`<img class="avatar" src="${ASSETS.avatar}" alt="Rainy">`;
+
+/* smooth-home: 持久层初始化 + 图标预解码，切换时零解码等待 */
+let rainyNavVideo=null;
+function initLayers(){
+  const hv=$('#homeBgVideo');hv.preload='none';
+  /* 首页视频防长按下载：拦长按菜单/拖拽/选择；长按后抑制随后的 click，
+     短点头部区域进 Rainy 页的触发保留（视频 pointer-events:none，点击落容器） */
+  const hb=$('#homeBg');
+  ['contextmenu','dragstart','selectstart'].forEach(t=>
+    hb.addEventListener(t,e=>e.preventDefault()));
+  let pressT=0;window.__homeLongPress=false;
+  hb.addEventListener('pointerdown',()=>{window.__homeLongPress=false;
+    clearTimeout(pressT);pressT=setTimeout(()=>{window.__homeLongPress=true},480)});
+  ['pointerup','pointercancel','pointerleave'].forEach(t=>
+    hb.addEventListener(t,()=>clearTimeout(pressT)));
+  /* Rainy 导航视频节点只建一次：render 重建导航时把同一节点移进新槽位，
+     不重解码、不从头播，切换不闪。 */
+  rainyNavVideo=document.createElement('video');
+  rainyNavVideo.muted=true;rainyNavVideo.loop=true;
+  rainyNavVideo.playsInline=true;rainyNavVideo.preload='none';
+  rainyNavVideo.setAttribute('aria-hidden','true');
+    const pre=()=>{if(!document.body.dataset.view)return;[ASSETS.avatar,ASSETS.gear,ASSETS.back,ASSETS.camera,
+    ASSETS.trend,ASSETS.scale,ASSETS.calendar,ASSETS.food,ASSETS.islandHome]
+    .forEach(u=>{const i=new Image();i.src=u;if(i.decode)i.decode().catch(()=>{})})};
+  if(window.requestIdleCallback)requestIdleCallback(pre,{timeout:9000});
+  else setTimeout(pre,6000);
+}
+let bgPauseTimer=0;
+function syncLayers(){
+  const hv=$('#homeBgVideo');
+  if(view==='home'){clearTimeout(bgPauseTimer);if(!hv.poster)hv.poster=ASSETS.islandHome;if(!hv.src){hv.preload='auto';hv.src=ASSETS.islandVideo}hv.play().catch(()=>{})}
+  else{clearTimeout(bgPauseTimer);bgPauseTimer=setTimeout(()=>hv.pause(),650)}
+  const slot=document.querySelector('.bottomnav .rainy-ic');
+  if(slot&&rainyNavVideo){if(!rainyNavVideo.src){rainyNavVideo.preload='auto';rainyNavVideo.src=ASSETS.rainyVideo}
+    if(rainyNavVideo.parentNode!==slot)slot.appendChild(rainyNavVideo);
+    if(view==='home')rainyNavVideo.pause();
+    else rainyNavVideo.play().catch(()=>{});
+  }else if(rainyNavVideo)rainyNavVideo.pause();
+}
+initLayers();
+let S=null, view='home';
+const optimisticMeals=new Map();
+const optimisticChats=new Map(); // clientId -> 本地先上屏的闲聊消息
+let sendingNow=false,lastSentKey='',lastSentAt=0;
+function beginSend(key){const now=Date.now();
+  if(sendingNow)return false;
+  if(key&&key===lastSentKey&&now-lastSentAt<3000)return false; // 连点同内容去重
+  sendingNow=true;lastSentKey=key||'';lastSentAt=now;
+  const b=document.getElementById('sendBtn');if(b){b.disabled=true;b.style.opacity=.45}
+  return true}
+function endSend(){sendingNow=false;const b=document.getElementById('sendBtn');if(b){b.disabled=false;b.style.opacity=''}} // clientId -> 本地先上屏的餐（不等上传）
+function mergeOptimistic(){if(!S||!S.own)return;
+  for(const [cid,m] of optimisticMeals){
+    if(S.own.meals.some(x=>x.clientId===cid)){optimisticMeals.delete(cid);if(m.photoUrl&&m.photoUrl.startsWith('blob:'))URL.revokeObjectURL(m.photoUrl)}
+    else if(!S.own.meals.some(x=>x.id===m.id))S.own.meals.push(m);
+  }
+  S.own.meals.sort((a,b)=>`${a.date} ${a.time}`<`${b.date} ${b.time}`?-1:1);
+  S.own.messages=S.own.messages||[];
+  for(const [cid,m] of optimisticChats){
+    if(S.own.messages.some(x=>x.ref_id===cid))optimisticChats.delete(cid);
+    else if(!S.own.messages.some(x=>x.id===m.id))S.own.messages.push(m);
+  }
+}
+function addOptimistic(photoUrl,text){
+  const clientId=crypto.randomUUID();
+  const m={id:'local-'+clientId,clientId,date:recordDate(),time:timeStr(),mealType:mealTypeByHour(+shParts().hour),
+    text:text||'',photoUrl:photoUrl||null,status:'pending',items:[],comment:'',totals:{kcal:0,protein:0,carbs:0,fat:0,fiber:0}};
+  optimisticMeals.set(clientId,m);mergeOptimistic();
+  if(view!=='chat')view='chat';
+  render();
+  const v=document.getElementById('view');if(v)requestAnimationFrame(()=>{v.scrollTop=v.scrollHeight});
+  return clientId;
+}
+function dropOptimistic(clientId){const m=optimisticMeals.get(clientId);optimisticMeals.delete(clientId);
+  if(m&&S&&S.own)S.own.meals=S.own.meals.filter(x=>x.id!==m.id);render()}
+function persistFailed(){try{const arr=[...optimisticMeals.values()].filter(m=>m.status==='failed'&&!m.photoUrl).map(m=>({clientId:m.clientId,date:m.date,time:m.time,mealType:m.mealType,text:m.text}));localStorage.setItem('rainy-failed',JSON.stringify(arr))}catch(e){}}
+function restoreFailed(){try{for(const f of JSON.parse(localStorage.getItem('rainy-failed')||'[]')){if(optimisticMeals.has(f.clientId))continue;optimisticMeals.set(f.clientId,{id:'local-'+f.clientId,...f,photoUrl:null,status:'failed',items:[],comment:'',totals:{kcal:0,protein:0,carbs:0,fat:0,fiber:0}})}}catch(e){}}
+function markFailed(clientId){const m=optimisticMeals.get(clientId);if(!m)return;m.status='failed';m._sending=false;mergeOptimistic();persistFailed();render();toast('没发出去，点消息重试')}
+async function postOptimistic(clientId){const m=optimisticMeals.get(clientId);if(!m||m._sending)return;m._sending=true;m.status='pending';render();
+  try{let photoDataUrl=m._dataUrl||null;if(!photoDataUrl&&m._file)photoDataUrl=await compress(m._file);
+    const res=await api('/api/meals',{method:'POST',body:JSON.stringify({date:m.date,time:m.time,mealType:m.mealType,text:m.text,photoDataUrl,clientId})});
+    if(res&&res.chat)dropOptimistic(clientId);
+    persistFailed();await loadState();
+  }catch(e){markFailed(clientId)}}
+function retryMeal(clientId){postOptimistic(clientId)}
+let diaryKey='own', calMonth=todayStr().slice(0,7), calDay=todayStr(), selIdentity=null, identities=[];
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2200)}
+const API_BASE=location.hostname.endsWith('.github.io')?'https://rainy.deepeed.dpdns.org':'';
+function apiUrl(u){return u&&u.startsWith('/photo/')?API_BASE+u:u}
+async function api(path,opts={}){const{timeout=15000,...rest}=opts;const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),timeout);let r;try{r=await fetch(API_BASE+path,{credentials:'include',headers:{'content-type':'application/json'},signal:ctl.signal,...rest})}catch(e){throw new Error(e&&e.name==='AbortError'?'网络有点慢，再试一次':'连不上网络，再试一次')}finally{clearTimeout(tm)}const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'出错了');return d}
+function diary(){return diaryKey==='own'?S.own:S.shared.find(x=>x.pairingId===diaryKey)}
+function readOnly(){return diaryKey!=='own'}
+
+let identitiesLoaded=false,gateShown=false;
+async function boot(){
+  let cached=false;
+  try{const ids=JSON.parse(localStorage.getItem('rainy-identities-v1')||'null');
+    if(Array.isArray(ids)&&ids.length)identities=ids}catch(e){}
+  try{const c=JSON.parse(localStorage.getItem('rainy-state-v1')||'null');
+    if(c&&c.me&&c.own){S=c;restoreFailed();mergeOptimistic();render();cached=true}}catch(e){}
+  if(!cached){renderGate()} /* 先出界面，接口后台加载，绝不卡在背景 */
+  for(let i=0;i<3;i++){
+    try{const early=i===0?await window.__idP:null;
+      const d=early&&early.identities?early:await api('/api/identities',{timeout:10000});
+      identities=d.identities;identitiesLoaded=true;
+      try{localStorage.setItem('rainy-identities-v1',JSON.stringify(identities))}catch(e){}
+      if(d.me){if(d.state)applyState(d.state);else await loadState()}else if(cached){S=null;try{localStorage.removeItem('rainy-state-v1')}catch(e){}renderGate()}
+      return;
+    }catch(e){if(i<2)await new Promise(r=>setTimeout(r,1200*(i+1)))}
+  }
+  if(!cached)toast('网络有点慢，输入名字后会自动重试');
+}
+let gateStep=0,gateData={};
+let gateName='';
+function gateLeft(q){return `<div class="msg them">${RAINY_SVG}<div class="bubble">${q}</div></div>`}
+function gateSent(t){return `<div class="msg me"><div class="bubble">${esc(t)}</div></div>`}
+function gateInput(id,type,ph,fn){
+  return `<div class="gate-inputrow"><div class="gate-inputbubble">
+    <input type="${type}" id="${id}" ${type!=='text'?'inputmode="numeric"':''} maxlength="24"
+      placeholder="${ph}" autocomplete="off"
+      onkeydown="if(event.key==='Enter')${fn}()"
+      onfocus="if(matchMedia('(pointer:coarse)').matches)setTimeout(()=>this.scrollIntoView({block:'center'}),320)">
+    <button class="gate-send" onclick="${fn}()" aria-label="发送">↑</button>
+  </div></div>`;
+}
+function homeBgClick(e){
+  if(window.__homeLongPress){window.__homeLongPress=false;return}
+  if(view!=='home')return;
+  const r=e.currentTarget.getBoundingClientRect();
+  const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+  /* 只点视频里 Rainy 头部大致区域才进她的页面，背景其他位置不触发 */
+  if(x>=.33&&x<=.67&&y>=.35&&y<=.59)setView('rainy');
+}
+function renderGate(){
+  gateShown=true;
+  document.body.removeAttribute('data-view');document.body.classList.remove('kb-open');
+  $('#homeBgVideo')?.pause();rainyNavVideo?.pause();
+  gateStep=0;gateData={};gateName='';selIdentity=null;
+  $('#app').style.paddingTop='';
+  $('#app').innerHTML=`<div class="gate">
+    <video class="gate-rainy-video" id="gateRainyVideo" src="${ASSETS.rainyVideo}"
+      poster="${ASSETS.rainyGateHd}" autoplay muted loop playsinline
+      preload="auto" aria-label="Rainy 打招呼"></video>
+    <div class="gate-chat" id="gateCard"></div>
+    <p class="gate-intro">好好吃饭 慢慢变轻</p>
+  </div>`;
+  /* 注册页小人循环动画：EdgeOne 快，直接播高清透明视频，海报先占位不空白 */
+  {const gv=document.querySelector('#gateRainyVideo');
+   if(gv){gv.play?.().catch(()=>{});
+     gv.onerror=()=>{gv.onerror=null;gv.src=ASSETS.rainyVideoFast;gv.play?.().catch(()=>{})};}}
+  {
+    /* 利用输入名字/注册的等待时间后台预加载内屏岛屿背景视频与图标 */
+    let innerStarted=false;
+    const preloadInner=()=>{if(innerStarted)return;innerStarted=true;
+      const hv=$('#homeBgVideo');
+      if(hv&&!hv.src){hv.preload='auto';hv.fetchPriority='low';hv.src=ASSETS.islandVideo;hv.load()}
+      [ASSETS.avatar,ASSETS.gear,ASSETS.back,ASSETS.camera,ASSETS.trend,
+       ASSETS.scale,ASSETS.calendar,ASSETS.food,ASSETS.islandHome,
+       ...Object.values(ASSETS.clayDigits?.coral||{})]
+       .forEach(u=>{const i=new Image();i.src=u;if(i.decode)i.decode().catch(()=>{})});
+      /* 内页视频与全部素材进 SW 缓存：输完用户名密码进首页前备好 */
+      if('serviceWorker' in navigator)navigator.serviceWorker.ready.then(reg=>{
+        const urls=[...Object.values(ASSETS).filter(v=>typeof v==='string'),
+          ...Object.values(ASSETS.clayDigits?.coral||{})]
+          .filter(u=>u.includes('assets/'));
+        (reg.active||reg.installing||reg.waiting)?.postMessage({type:'warm',urls})}).catch(()=>{})};
+    preloadInner()}
+  /* 弹键盘时小人缩小并与对话框留间距，任何设备不重叠；
+     手动收起键盘（焦点还在输入框）也要恢复小人/对话框初始位置 */
+  const gateEl=document.querySelector('.gate');
+  let gateBaseH=window.innerHeight,gateKbSeen=false;
+  const restoreGate=blur=>{
+    gateKbSeen=false;gateEl.classList.remove('gate-kb');
+    gateEl.scrollTo({top:0,behavior:'smooth'});window.scrollTo(0,0);
+    const ae=document.activeElement;
+    if(blur&&ae&&gateEl.contains(ae)&&ae.tagName==='INPUT')ae.blur();};
+  gateEl.addEventListener('focusin',e=>{
+    if(e.target.matches('input')){gateBaseH=Math.max(gateBaseH,window.innerHeight);
+      gateEl.classList.add('gate-kb')}});
+  gateEl.addEventListener('focusout',e=>{
+    if(e.target.matches('input'))setTimeout(()=>{
+      if(!gateEl.contains(document.activeElement)||document.activeElement.tagName!=='INPUT')
+        restoreGate(false)},60)});
+  const gateKbWatch=()=>{
+    if(!gateEl.isConnected){window.removeEventListener('resize',gateKbWatch);
+      window.visualViewport?.removeEventListener('resize',gateKbWatch);return}
+    if(!gateEl.classList.contains('gate-kb')){
+      gateBaseH=Math.max(gateBaseH,window.innerHeight);return}
+    const vv=window.visualViewport;
+    const kbVisual=vv?Math.max(0,window.innerHeight-vv.height-vv.offsetTop):0;
+    const shrink=Math.max(0,gateBaseH-window.innerHeight);
+    if(Math.max(kbVisual,shrink)>80)gateKbSeen=true;
+    else if(gateKbSeen&&Math.max(kbVisual,shrink)<40)restoreGate(true);};
+  window.addEventListener('resize',gateKbWatch);
+  window.visualViewport?.addEventListener('resize',gateKbWatch);
+  gateNameStep();
+}
+function gateNameStep(){
+  $('#gateCard').innerHTML=`${gateLeft('你回来啦！')}
+    ${gateInput('gateName','text','输入你的名字','gateSubmitName')}
+    <div class="gate-err" id="err"></div>`;
+}
+async function gateSubmitName(){
+  const v=$('#gateName').value.trim();
+  if(!v){$('#err').textContent='先告诉我你的名字哦';return}
+  gateName=v; /* 身份列表本地缓存先行，零等待；缓存过期撞名时注册接口会纠正到输密码 */
+  const found=identities.find(u=>u.nickname===v);
+  if(found){selIdentity=found.id;gatePasswordStep()}
+  else{gateData={nick:v};gateStep=1;gateAsk()}
+}
+function gatePasswordStep(){
+  $('#gateCard').innerHTML=`${gateLeft('你回来啦！')}${gateSent(gateName)}
+    ${gateLeft('请输入密码')}
+    ${gateInput('pin','password','输入密码','login')}
+    <div class="gate-err" id="err"></div>`;
+  setTimeout(()=>$('#pin')?.focus(),80);
+}
+function gateAsk(){
+  $('#gateCard').innerHTML=`${gateSent(gateName)}
+    ${gateLeft(`嗨，${esc(gateName)}！我是 Rainy。给自己设一个密码吧，下次用它进入，要记住哦。`)}
+    ${gateInput('newpin','password','设置密码','gateNext')}
+    <div class="gate-consent">
+      <details><summary class="sub" style="cursor:pointer;font-weight:700">隐私说明（点开看）</summary>
+      <p class="sub" style="font-size:13px">饮食体重属敏感个人信息，只用于记录与分析，不外售、不用于广告；不收集手机号和定位，照片会去除定位信息。数据可导出、可注销删除。</p></details>
+      <label><input type="checkbox" id="consent">我同意上面的隐私说明</label></div>
+    <div class="gate-err" id="cerr"></div>`;
+  setTimeout(()=>$('#newpin')?.focus(),80);
+}
+async function gateNext(){
+  const v=$('#newpin').value.trim();
+  if(!v){$('#cerr').textContent='先设置一个密码哦';return}
+  if(v.length<4){$('#cerr').textContent='密码至少 4 位';return}
+  if(!$('#consent').checked){$('#cerr').textContent='勾选同意隐私说明才能开始';return}
+  const name=gateName;
+  enterHomeOptimistic();
+  try{
+    finishEnter(await api('/api/identities',{method:'POST',body:JSON.stringify({nickname:name,pin:v,birthYear:null,consent:true})}));
+  }catch(e){S=null;renderGate();gateName=name;
+    if(/已经有人用了/.test(e.message)){
+      try{const d=await api('/api/identities',{timeout:12000});identities=d.identities;identitiesLoaded=true;
+        const f=identities.find(u=>u.nickname===name);if(f)selIdentity=f.id}catch(_){}
+      gatePasswordStep();$('#err').textContent='这个名字已经注册啦，输入密码进入';return}
+    gateStep=1;gateAsk();
+    const c=$('#consent');if(c)c.checked=true;$('#cerr').textContent=e.message}
+}
+function enterHomeOptimistic(){
+  /* 实时跳转：先进入主页，登录校验与数据加载在后台完成，不等网络 */
+  view='home';diaryKey='own';
+  let cached=null;
+  try{const c=JSON.parse(localStorage.getItem('rainy-state-v1')||'null');
+    if(c&&c.me&&c.own&&c.me.nickname===gateName)cached=c}catch(e){}
+  S=cached||{me:{nickname:gateName},shared:[],
+    own:{owner:{nickname:gateName},meals:[],weights:[],messages:[],settings:{}}};
+  restoreFailed();mergeOptimistic();render();
+}
+async function finishEnter(d){
+  if(d&&d.own){applyState(d);return}
+  try{await loadState()}
+  catch(e){toast('正在加载你的记录…');
+    setTimeout(()=>loadState().catch(()=>toast('网络有点慢，稍后刷新试试')),1500)}
+}
+async function gateRememberedEnter(){enterHomeOptimistic();finishEnter()}
+async function login(){
+  if(!selIdentity){$('#err').textContent='先输入你的名字哦';return}
+  if(!$('#pin').value){$('#err').textContent='请输入密码';return}
+  const pin=$('#pin').value,name=gateName,id=selIdentity;
+  enterHomeOptimistic();
+  try{finishEnter(await api('/api/login',{method:'POST',body:JSON.stringify({userId:id,pin})}))}
+  catch(e){S=null;renderGate();gateName=name;selIdentity=id;gatePasswordStep();
+    $('#err').textContent=e.message}
+}
+function applyState(d){S=d;restoreFailed();mergeOptimistic();persistFailed();render();try{const s=JSON.stringify(S);if(s.length<1500000)localStorage.setItem('rainy-state-v1',s)}catch(e){}if(typeof stateSig==='function')chatSig=stateSig();
+  const pair=new URLSearchParams(location.search).get('pair');
+  if(pair){history.replaceState({},'',location.pathname);redeemPair(pair)}
+}
+async function loadState(){applyState(await api('/api/state'));return;
+S=await api('/api/state');restoreFailed();mergeOptimistic();persistFailed();render();try{const s=JSON.stringify(S);if(s.length<1500000)localStorage.setItem('rainy-state-v1',s)}catch(e){}if(typeof stateSig==='function')chatSig=stateSig();
+  const pair=new URLSearchParams(location.search).get('pair');
+  if(pair){history.replaceState({},'',location.pathname);redeemPair(pair)}
+}
+function dayMeals(d,date){return d.meals.filter(m=>m.date===date)}
+function dayKcal(d,date){return dayMeals(d,date).filter(m=>m.status==='confirmed').reduce((a,m)=>a+m.totals.kcal,0)}
+function bottomNavHTML(){
+  const item=(v,icon,label,extra='')=>`<button class="topbtn ${extra} ${view===v?'on':''}" onclick="setView('${v}')" aria-label="${label}"><img class="ic" src="${icon}" alt=""></button>`;
+  return `<nav class="bottomnav">
+    ${item('history',ASSETS.calendar,'历史')}
+    ${item('data',ASSETS.food,'数据','food-nav')}
+    <button class="topbtn rainy-nav ${view==='chat'?'on':''}" onclick="setView('chat')" aria-label="Rainy 对话"><span class="ic rainy-ic" aria-hidden="true"></span></button>
+    <button class="topbtn coral ${view==='weight'?'on':''}" id="navWeight" onclick="setView('weight')" aria-label="体重"><img class="ic" src="${ASSETS.scale}" alt=""></button>
+    ${item('trend',ASSETS.trend,'趋势')}
+  </nav>`;
+}
+function rainyVideoHTML(){return `<video src="${ASSETS.rainyVideo}" autoplay muted loop playsinline preload="auto" aria-label="Rainy"></video>`}
+function clayNum(value,color){
+  return `<span class="heronum${String(value).replace('.','').length>=4?' long':''}" role="img" aria-label="${value}">`+
+    String(value).split('').map(ch=>ASSETS.clayDigits.coral[ch]
+      ?`<img class="${ch==='.'?'dot':''}" src="${ASSETS.clayDigits.coral[ch]}" alt="">`:'').join('')+
+    `</span>`;
+}
+function homeHTML(d){
+  const t=todayStr(),kcal=Math.round(dayKcal(d,t)),target=d.settings.kcalTarget||1800;
+  const remain=target-kcal;
+  const ws=d.weights,first=ws[0],last=ws[ws.length-1];
+  const lost=first&&last?first.kg-last.kg:0;
+  const targetKg=d.settings.targetKg;
+  return `<div class="homewrap"><div class="homehero">
+    <div class="herogroup eat"><div class="heroblock">
+      <div class="herolabel">已吃</div>
+      <div class="heronumrow">${clayNum(kcal,'coral')}<span class="herounit">千卡</span></div>
+      <div class="herosub">${remain>=0?'还能吃':'已超出'} <b>${Math.abs(remain)}</b> 千卡</div>
+    </div></div>
+    <div class="herogroup lost"><div class="heroblock">
+      <div class="herolabel">${lost>=0?'已减':'已增'}</div>
+      <div class="heronumrow">${clayNum(Math.abs(lost).toFixed(1),'coral')}<span class="herounit">千克</span></div>
+      <div class="herosub">${targetKg?`目标 <b>${Number(targetKg).toFixed(1)}</b> 千克`:(last?`当前 <b>${last.kg.toFixed(1)}</b> 千克`:'先记一次体重')}</div>
+    </div></div>
+  </div></div>`;
+}
+function render(){
+  if(typeof resetKbState==='function')resetKbState();
+  document.body.dataset.view=view;
+  const d=diary();if(!d){diaryKey='own';return render()}
+  const ownerName=readOnly()?d.owner.nickname:S.me.nickname;
+  if(view==='home'&&!readOnly()){$('#app').style.paddingTop='84px';$('#app').innerHTML=`<div class="topbar"><span></span><button class="settingsbtn" onclick="setView('settings')" aria-label="设置"><img src="${ASSETS.gear}" alt=""></button></div>`+homeHTML(d)+bottomNavHTML();window.scrollTo(0,0);syncLayers();return}
+  $('#app').style.paddingTop='';
+  $('#app').innerHTML=`<div class="topbar"><button class="backbtn" onclick="setView('home')"><img src="${ASSETS.back}" alt="">返回</button><button class="settingsbtn" onclick="setView('settings')" aria-label="设置"><img src="${ASSETS.gear}" alt=""></button></div>
+  ${S.shared.length?`<div class="switcher">
+    <div class="chip ${diaryKey==='own'?'sel':''}" onclick="switchDiary('own')">我的日记</div>
+    ${S.shared.map(x=>`<div class="chip ${diaryKey===x.pairingId?'sel':''}" onclick="switchDiary('${x.pairingId}')">看 ${esc(x.owner.nickname)} 的</div>`).join('')}
+  </div>`:''}
+  ${readOnly()?`<div class="readonly">正在看 ${esc(ownerName)} 的日记 · 只读</div>`:''}
+  <div id="view"></div>
+    ${view==='chat'&&!readOnly()?`<div class="inputbar">${backfillDate?`<div class="backfill-pill">正在补录昨天 · 发的都记到昨天<button onclick="exitBackfill()">补完了</button></div>`:''}<div class="inner">
+    <button class="photobtn" onclick="openCamera()" aria-label="拍照发食物">
+      <img src="${ASSETS.camera}" alt="">
+    </button>
+    <input type="file" id="fileCamera" accept="image/*" capture="environment" class="hidden" onchange="sendPhotos(this)">
+    <input type="file" id="fileAlbum" accept="image/*" multiple class="hidden" onchange="sendPhotos(this)">
+    <div class="inputwrap">
+      <input type="text" id="msg" placeholder="${backfillDate?'补录昨天：食物或体重…':'吃了什么，或和 Rainy 聊聊…'}" oninput="document.getElementById('sendBtn').classList.toggle('show',!!this.value.trim())" onkeydown="if(event.key==='Enter')sendText()">
+      <button class="sendbtn" id="sendBtn" onclick="sendText()" aria-label="发送">↑</button>
+    </div>
+  </div></div>`:''}${bottomNavHTML()}`;
+  ({chat:renderChat,trend:renderTrend,history:renderHistory,data:renderData,weight:renderWeight,settings:renderSettings,memory:renderMemory,rainy:renderRainy})[view](d);
+  syncLayers();
+  requestAnimationFrame(()=>fitView(true));
+}
+/* 键盘位移量由 syncViewportNow 维护，fitView 据此算 #view bottom，
+   键盘开/关/动画中几何一致，settle 时零跳变 */
+let kbShiftNow=0,layoutShrinkNow=0,kbNearBottom=false;
+function phoneBottomPx(){
+  /* 与 CSS 桌面容器公式一致：390x844 比例、上下各留至少 20px */
+  if(window.innerWidth<700)return 0;
+  const h=Math.min(window.innerHeight-40,844,(window.innerWidth-40)*844/390);
+  return Math.max(0,(window.innerHeight-h)/2);
+}
+function phoneBottomPx(){
+  /* 与 CSS 桌面容器公式一致：390x844 比例、上下各留至少 20px */
+  if(window.innerWidth<700)return 0;
+  const h=Math.min(window.innerHeight-40,844,(window.innerWidth-40)*844/390);
+  return Math.max(0,(window.innerHeight-h)/2);
+}
+function phoneBottomPx(){
+  /* 与 CSS 桌面容器公式一致：390x844 比例、高度占满视口等比缩放 */
+  if(window.innerWidth<700)return 0;
+  const h=Math.min(window.innerHeight,window.innerWidth*844/390);
+  return Math.max(0,(window.innerHeight-h)/2);
+}
+function viewBotPx(){
+  const sab=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sab'))||0;
+  const bar=document.querySelector('.inputbar');
+  if(bar&&view==='chat')return Math.round(phoneBottomPx()+142+sab+bar.offsetHeight+8+kbShiftNow-layoutShrinkNow);
+  /* 仅设置页键盘弹起：导航已躲键盘，滚动区底边贴键盘上方 8px，
+     不再预留导航高度，内容完整可见；Android 布局已缩底边即键盘顶，
+     iOS 布局未缩需加上键盘高（kbShiftNow+132+sab 还原） */
+  if(view==='settings'&&kbWasOpen)
+    return Math.round(phoneBottomPx()+8+(layoutShrinkNow>0?0:kbShiftNow+132+sab));
+  const nav=document.querySelector('.bottomnav');
+  return nav?Math.round(phoneBottomPx()+nav.offsetHeight+8):Math.round(phoneBottomPx()+136);
+}
+function fitView(forceBottom){
+  const v=document.getElementById('view');if(!v)return;
+  const nearBottom=v.scrollHeight-v.scrollTop-v.clientHeight<160;
+  const tb=document.querySelector('.topbar');
+  let top=tb?tb.getBoundingClientRect().bottom+6:76;
+  document.querySelectorAll('.switcher,.readonly').forEach(e=>{
+    top=Math.max(top,e.getBoundingClientRect().bottom+6)});
+  /* 按元素自身 inline 判断：#view 每次 render 重建，全局缓存会让
+     第二次进页不写回、回落 CSS 默认值大面积半隐藏 */
+  top=Math.round(top);if(v.style.top!==top+'px')v.style.top=top+'px';
+  const bot=viewBotPx();if(v.style.bottom!==bot+'px')v.style.bottom=bot+'px';
+  if(view==='chat'&&(forceBottom||nearBottom)&&
+     v.scrollHeight-v.scrollTop-v.clientHeight>1)v.scrollTop=v.scrollHeight;
+}
+/* keyboard-viewport:start */
+/* 键盘跟随只用 transform（合成层）：不写 :root 变量、不改 body/背景层尺寸、
+   动画期间不 fitView 强制重排，消除点击输入框闪烁。
+   iOS：布局视口不缩，kbVisual=innerHeight-vv.height，元素上移贴键盘；
+   Android resizes-content：布局已缩 layoutShrink，元素下移补回，
+   两条路位移都与键盘高度连续，无阈值跳变。 */
+let fullH=window.innerHeight,fullW=window.innerWidth,kbWasOpen=false,kbSettleTimer=0;
+/* 离页/回页重置键盘跟随状态：持久层 transform、kb-open 类、settle
+   定时器、位移量全清，每次进页从干净状态开始，不残留 */
+function resetKbState(){
+  kbWasOpen=false;kbShiftNow=0;layoutShrinkNow=0;kbNearBottom=false;
+  clearTimeout(kbSettleTimer);
+  document.body.classList.remove('kb-open');
+  [document.getElementById('toast')].forEach(el=>{
+    if(el){el.style.transform='';el._kbShift=undefined}});
+}
+const sabPx=()=>{const v=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sab'));return isNaN(v)?0:v};
+let sabCache=null;
+function setShift(el,px,base){
+  if(!el)return;
+  const cur=el._kbShift;
+  if(cur!==undefined&&Math.abs(cur-px)<0.5)return;
+  el._kbShift=px;
+  el.style.transform=px?((base||'')+'translateY('+px.toFixed(1)+'px)'):(base||'');
+}
+function syncViewportNow(){
+  const vv=window.visualViewport;
+  const ae=document.activeElement;
+  const typing=!!(ae&&/INPUT|TEXTAREA/.test(ae.tagName));
+  if(window.innerWidth!==fullW){fullW=window.innerWidth;fullH=window.innerHeight;sabCache=null}
+  if(!typing)fullH=Math.max(fullH,window.innerHeight);
+  /* 背景高度冻结为全高像素：只在非输入且键盘关闭时更新，键盘期间绝不 resize */
+  if(!typing&&syncViewportNow._bgh!==fullH){syncViewportNow._bgh=fullH;
+    document.documentElement.style.setProperty('--bgh',fullH+'px')}
+  if(sabCache===null)sabCache=sabPx();
+  const kbVisual=vv?Math.max(0,window.innerHeight-vv.height-vv.offsetTop):0;
+  const coarse=window.matchMedia&&matchMedia('(pointer:coarse)').matches;
+  const layoutShrink=(typing&&coarse)?Math.max(0,fullH-window.innerHeight):0;
+  const kbTotal=Math.max(kbVisual,layoutShrink);
+  const open=kbTotal>80;
+  const android=layoutShrink>kbVisual;
+  /* 输入框：闭合 bottom=142+sab，打开贴键盘上方 10px */
+  const inShift=android?Math.min(layoutShrink,132+sabCache)
+                       :-Math.max(0,kbVisual-132-sabCache);
+  setShift(document.querySelector('.inputbar'),typing?inShift:0);
+  /* 导航 transform 下移躲键盘，不用 opacity/visibility 切换 */
+  setShift(document.querySelector('.bottomnav'),typing?Math.min(kbTotal,124):0);
+  setShift(document.getElementById('toast'),typing?inShift:0,'translateX(-50%) ');
+  /* 弹层：Android 布局已缩自动在键盘上方；iOS 上移键盘高 */
+  const sheet=document.querySelector('.modal.open .sheet');
+  if(sheet)setShift(sheet,android?0:-kbVisual);
+  kbShiftNow=Math.max(0,kbTotal-132-sabCache);
+  layoutShrinkNow=layoutShrink;
+  /* kb-open 只在输入中成立：键盘开着离页后 vv 未恢复也不能残留 */
+  if((open&&typing)!==kbWasOpen){
+    kbWasOpen=open&&typing;
+    document.body.classList.toggle('kb-open',kbWasOpen);
+    const cv=document.getElementById('view');
+    kbNearBottom=!!(cv&&view==='chat'&&cv.scrollHeight-cv.scrollTop-cv.clientHeight<200);
+  }
+  /* 键盘动画期间逐帧同步聊天滚动区 bottom+贴底：羽化带贴输入框上方，
+     内容随键盘平滑上移不被裁、不等 settle 跳回，消除点击输入框闪烁。
+     背景层不 resize、其余元素只用 transform，不变。 */
+  if((view==='chat'||view==='settings')&&(typing||kbTotal>0)){
+    const v=document.getElementById('view');
+    if(v){const bot=viewBotPx();
+      if(v.style.bottom!==bot+'px')v.style.bottom=bot+'px';
+      if(kbNearBottom&&v.scrollHeight-v.scrollTop-v.clientHeight>1)
+        v.scrollTop=v.scrollHeight;}
+  }
+  if(open&&window.scrollY)window.scrollTo(0,0);
+  /* fitView 只在键盘稳定后跑一次，动画期间零强制重排 */
+  clearTimeout(kbSettleTimer);
+  kbSettleTimer=setTimeout(()=>{
+    const v=document.getElementById('view');
+    const nearBottom=!!(v&&view==='chat'&&v.scrollHeight-v.scrollTop-v.clientHeight<200);
+    fitView(nearBottom||kbWasOpen);
+  },160);
+}
+let vvRaf=0;
+function syncViewport(){if(vvRaf)return;vvRaf=requestAnimationFrame(()=>{vvRaf=0;syncViewportNow()})}
+if(window.visualViewport)visualViewport.addEventListener('resize',syncViewport);
+window.addEventListener('resize',syncViewport);
+document.addEventListener('focusin',e=>{
+  if(/INPUT|TEXTAREA/.test(e.target.tagName))syncViewport();
+});
+document.addEventListener('focusout',()=>syncViewport());
+syncViewport();
+/* keyboard-viewport:end */
+function switchDiary(k){diaryKey=k;view='chat';render()}
+function setView(v){
+  if(v===view){render();if(v!=='chat')window.scrollTo(0,0);return}
+  view=v;render();
+  if(v!=='chat')window.scrollTo(0,0);
+}
+function weightReply(d,w){
+  const ws=d.weights,i=ws.findIndex(x=>x.date===w.date),prev=ws[i-1];
+  let s=`记下了，${w.kg.toFixed(1)}kg。`;
+  if(prev){const diff=w.kg-prev.kg;s+=diff<0?`比上次轻了 ${Math.abs(diff).toFixed(1)}kg，继续保持。`:diff>0?`比上次重了 ${diff.toFixed(1)}kg，正常波动，别焦虑。`:'和上次一样，很稳。'}
+  const target=d.settings.targetKg;
+  if(target&&w.kg>target)s+=`离目标还差 ${(w.kg-target).toFixed(1)}kg。`;
+  if(target&&w.kg<=target)s+='已经到目标啦！';
+  return s;
+}
+function mealHTML(d,m,showReply=true){
+  const types=['早餐','午餐','加餐','晚餐','夜宵'];
+  let h=m.source==='chat'?'':`<div class="msg me"><div class="bubble">
+    ${m.photoUrl?`<img src="${apiUrl(m.photoUrl)}" alt="食物照片">`:''}
+    ${m.text?`<div style="margin-top:${m.photoUrl?8:0}px">${esc(m.text)}</div>`:''}
+    <div class="meta"><span>${m.time}</span><span class="mealtype" ${readOnly()?'':`onclick="cycleType('${m.id}')"`}>${m.mealType}</span>
+    ${m.status==='pending'?'<span>发送中…</span>':''}${m.status==='failed'?`<span style="color:#d64541;cursor:pointer;font-weight:700" onclick="retryMeal('${m.clientId}')">发送失败 · 点这里重试</span>`:''}
+    ${readOnly()?'':`<span style="cursor:pointer" onclick="delMeal('${m.id}')">删除</span>`}</div>
+  </div></div>`;
+  if(m.status!=='pending'&&m.status!=='failed'){
+    h+=`<div class="msg them">${RAINY_SVG}<div class="bubble analysis">
+      <div class="sub">${AGENT_NAME} · AI 助手</div><div><span class="kcal">${Math.round(m.totals.kcal)}</span> 千卡 ${m.status==='confirmed'?'<span class="pill">已计入</span>':'<span class="pill orange">待确认</span>'}</div>
+      <ul>${m.items.map(i=>`<li>${esc(i.name)} ${i.grams?i.grams+'g · ':''}${Math.round(i.kcal)}千卡</li>`).join('')}</ul>
+      <div class="sub">蛋白 ${Math.round(m.totals.protein)}g · 碳水 ${Math.round(m.totals.carbs)}g · 脂肪 ${Math.round(m.totals.fat)}g</div>
+      ${m.comment?`<div class="tw" data-tw="${m.id}" style="margin-top:8px">${esc(m.comment)}</div>`:''}
+      <div id="edit-${m.id}"></div>
+      ${readOnly()?'':`<div class="row">
+        ${m.status!=='confirmed'?`<button class="btn small" onclick="confirmMeal('${m.id}')">确认</button>`:''}
+        <button class="btn ghost small" onclick="editMeal('${m.id}')">修改</button>
+      </div>`}
+    </div></div>`;
+  }else if(showReply&&!readOnly()){
+    h+=`<div class="msg them">${RAINY_SVG}<div class="bubble"><span class="typing">正在输入中<span class="tdots"><i>.</i><i>.</i><i>.</i></span></span></div></div>`;
+  }
+  return h;
+}
+function shDateTime(ts){
+  /* created_at 可能是 UTC ISO 或本地字符串，统一转上海日期时间再排序，
+     避免假数据(本地时间)与新消息(UTC)字符串直比导致新消息跑到旧对话上面 */
+  if(!ts)return{date:'',time:''};
+  const raw=String(ts);
+  if(!/[TZ+]/.test(raw.slice(10)))return{date:raw.slice(0,10),time:raw.slice(11,16)||'00:00'};
+  const dt=new Date(raw.replace(' ','T'));
+  if(isNaN(dt))return{date:raw.slice(0,10),time:raw.slice(11,16)||'00:00'};
+  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(dt);
+  const g=t=>parts.find(x=>x.type===t).value;
+  return{date:`${g('year')}-${g('month')}-${g('day')}`,time:`${g('hour')==='24'?'00':g('hour')}:${g('minute')}`};
+}
+function renderChat(d){
+  const dates=[...new Set([...d.meals.map(m=>m.date),...d.weights.map(w=>w.date),...(d.messages||[]).filter(x=>x.kind==='text'||x.kind==='chat').map(x=>shDateTime(x.created_at).date)])].sort();
+  if(!dates.length){$('#view').innerHTML=`<div class="empty">还没有记录。<br>拍一张吃的东西，或者点「记体重」开始吧。</div>`;return}
+  $('#view').innerHTML=dates.map(date=>{
+    const w=d.weights.find(x=>x.date===date);
+    const label=date===todayStr()?'今天':date;
+    return `<div class="daylabel">${label}</div>
+    ${w?`<div class="msg me"><div class="bubble">今早 ${w.kg.toFixed(1)}kg</div></div>
+          <div class="msg them">${RAINY_SVG}<div class="bubble">${weightReply(d,w)}</div></div>`:''}
+    ${(()=>{const ms=dayMeals(d,date);const lastPending=[...ms].reverse().find(x=>x.status==='pending');
+      /* 严格按记录时间旧上新下：餐用 date+time，消息转上海时间；
+         同分钟以原始顺序为序，typing/分析回复在 mealHTML 内紧跟该餐 */
+      const ev=[...ms.map((m,i)=>({t:`${m.date} ${m.time||'00:00'}`,i,h:mealHTML(d,m,m.status!=='pending'||m===lastPending)})),
+        ...(d.messages||[]).filter(x=>((x.role==='user'&&x.kind==='chat')||((x.author==='agent'||x.author==='rainy')&&x.kind==='text'&&x.content))&&shDateTime(x.created_at).date===date)
+          .map((x,i)=>{const lt=shDateTime(x.created_at);
+            if(x.role==='user'){const answered=(d.messages||[]).some(a=>a.role==='agent'&&a.ref_id===x.id);
+              const fresh=Date.now()-new Date(x.created_at).getTime()<180000;
+              const typing=!answered&&(x._pending||fresh)&&!readOnly()?`<div class="msg them">${RAINY_SVG}<div class="bubble"><span class="typing">正在输入中<span class="tdots"><i>.</i><i>.</i><i>.</i></span></span></div></div>`:'';
+              return{t:`${lt.date} ${lt.time}`,i:10000+i,h:`<div class="msg me"><div class="bubble">${esc(x.content)}<div class="meta"><span>${lt.time}</span>${x._pending?'<span>发送中…</span>':''}${x._failed?`<span style="color:#d64541;cursor:pointer;font-weight:700" onclick="retryChat('${x.clientId}')">发送失败 · 点这里重试</span>`:''}</div></div></div>${typing}`}}
+            const fresh=Date.now()-new Date(x.created_at).getTime()<120000;
+            return{t:`${lt.date} ${lt.time}`,i:10000+i,h:`<div class="msg them">${RAINY_SVG}<div class="bubble"><div class="sub">${AGENT_NAME} · AI 助手</div>${fresh?`<span class="tw" data-tw="${x.id}">${esc(x.content)}</span>`:esc(x.content)}</div></div>`}})];
+      return ev.sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:a.i-b.i).map(e=>e.h).join('')})()}`;
+  }).join('');
+  const v=$('#view');
+  const toBottom=()=>{if(view==='chat'&&v)v.scrollTop=v.scrollHeight};
+  requestAnimationFrame(toBottom);setTimeout(toBottom,120);setTimeout(toBottom,450);
+  v.querySelectorAll('img').forEach(img=>{if(!img.complete)img.addEventListener('load',toBottom,{once:true})});
+}
+let backfillDate=sessionStorage.getItem('rainy-backfill')||'';
+function recordDate(){return backfillDate||todayStr()}
+function yesterdayStr(){const d=new Date();d.setDate(d.getDate()-1);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function exitBackfill(){backfillDate='';sessionStorage.removeItem('rainy-backfill');render();toast('好，回到今天啦')}
+async function sendText(){
+  const text=$('#msg').value.trim();if(!text)return;
+  if(!beginSend('text:'+text))return;
+  try{await sendTextInner(text)}finally{endSend()}
+}
+async function sendTextInner(text){
+  if(backfillDate&&/补完了|补完啦|回到今天|取消补录|不补了/.test(text)){
+    $('#msg').value='';exitBackfill();return;
+  }
+  if(/(补录|补充|补一下|补上|补).{0,6}昨天|昨天.{0,6}(补录|补充|补一下|补上|没记|漏了|的数据|的记录)/.test(text)){
+    backfillDate=yesterdayStr();sessionStorage.setItem('rainy-backfill',backfillDate);
+    $('#msg').value='';render();
+    toast('好，接下来发的食物和体重都记到昨天');
+    return;
+  }
+  const wm=text.match(/^(\d{2,3}(?:\.\d+)?)\s*(kg|公斤|千克|斤)?$/i);
+  if(wm&&wm[2]&&+wm[1]>20&&+wm[1]<300){
+    await saveWeight(wm[2]==='斤'?+wm[1]/2:+wm[1]);return;
+  }
+  if(wm&&!wm[2]&&+wm[1]>20&&+wm[1]<300){confirmPureNumber(+wm[1],text);return}
+  if(looksLikeMealText(text))await sendMealText(text);
+  else await sendChatText(text);
+}
+function looksLikeMealText(text){
+  /* 意图判断：只有「具体食物 + 记录意图」才记餐；
+     感受/疑问/求建议/闲聊即使提到吃或食物，也走自由聊天 */
+  const t=String(text||'').replace(/\s/g,'');
+  if(!t)return false;
+  const food=/(米饭|饭|面条|面|粉|粥|汤|菜|肉|鸡|鸭|鱼|虾|蟹|蛋|奶|豆|包子|饺子|馄饨|面包|蛋糕|饼干|饼|披萨|汉堡|火锅|烧烤|烤肉|炸鸡|沙拉|寿司|拉面|米线|螺蛳粉|麻辣烫|串串|香锅|牛排|意面|馒头|油条|三明治|薯条|冰淇淋|巧克力|糖果|坚果|花生|瓜子|水果|苹果|香蕉|橙子|葡萄|西瓜|草莓|芒果|梨|桃|咖啡|奶茶|果汁|可乐|啤酒|红酒|酸奶|牛奶|豆浆|燕麦|玉米|红薯|土豆|豆腐|牛肉|猪肉|羊肉|海鲜|青菜|白菜|萝卜|黄瓜|番茄|南瓜|茄子|菌菇|木耳|海带)/;
+  const hasFood=food.test(t);
+  const qty=/(半|一|两|二|三|四|五|六|七|八|九|十|\d+(\.\d+)?)(个|碗|盘|份|杯|瓶|根|块|片|包|盒|斤|克|g|ml|毫升|勺|串|只|条)/i.test(t);
+  /* 疑问/求建议/愿望/评价：是对话不是记录 */
+  if(/(吗|？|\?|怎么|为什么|怎么办|能不能|可不可以|可以吃|能吃|推荐|建议|适不适合|热量高不高|会不会胖|想吃|好饿|饿了|馋|真好吃|好好吃|难吃|喜欢吃|不喜欢吃|讨厌吃)/.test(t))return false;
+  /* 没有具体食物：吃了好多/吃撑了/心情不好等感受句，一律聊天 */
+  if(!hasFood)return false;
+  if(qty)return true;
+  if(/(吃了|喝了|吃完|喝完|刚吃|刚喝|早餐|午餐|晚餐|夜宵|加餐)/.test(t))return true;
+  /* 纯食物名短句（如「牛肉面」）视为记录 */
+  return t.length<=12&&!/(今天|昨天|明天|晚上|中午|早上)/.test(t);
+}
+async function sendChatText(text){
+  const clientId=crypto.randomUUID();
+  const m={id:'local-'+clientId,clientId,role:'user',author:'user',kind:'chat',ref_id:clientId,content:text,
+    created_at:new Date().toISOString(),_pending:true};
+  optimisticChats.set(clientId,m);mergeOptimistic();render();
+  const v=document.getElementById('view');if(v)requestAnimationFrame(()=>{v.scrollTop=v.scrollHeight});
+  const inp=document.getElementById('msg');if(inp){inp.value='';document.getElementById('sendBtn')?.classList.remove('show')}
+  await postChat(clientId);
+}
+async function postChat(clientId){
+  const m=optimisticChats.get(clientId);if(!m||m._sending)return;m._sending=true;m._pending=true;m._failed=false;render();
+  try{
+    await api('/api/chat',{method:'POST',body:JSON.stringify({text:m.content,clientId,date:recordDate(),time:timeStr(),mealType:mealTypeByHour(+shParts().hour)})});
+    m._pending=false;m._sending=false;await loadState();
+  }catch(e){m._pending=false;m._sending=false;m._failed=true;mergeOptimistic();render();toast('没发出去，点消息重试')}
+}
+function retryChat(clientId){postChat(clientId)}
+async function sendMealText(text){
+  const clientId=addOptimistic(null,text);
+  const inp=document.getElementById('msg');if(inp){inp.value='';document.getElementById('sendBtn')?.classList.remove('show')}
+  await postOptimistic(clientId);
+}
+let pendingPureText='';
+function weightInputHours(d){
+  return (d.weights||[]).map(w=>{
+    if(!w.created_at)return null;
+    const dt=new Date(w.created_at.replace(' ','T')+(w.created_at.includes('Z')||w.created_at.includes('+')?'':'Z'));
+    if(isNaN(dt))return null;
+    return +new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',hour:'2-digit',hour12:false}).format(dt);
+  }).filter(h=>h!==null);
+}
+function confirmPureNumber(kg,text){
+  pendingPureText=text;
+  const d=diary(),nowHour=+shParts().hour;
+  const hours=weightInputHours(d);
+  const sameTime=hours.filter(h=>Math.abs(h-nowHour)<=1).length;
+  const pattern=hours.length>=2&&sameTime>=Math.ceil(hours.length/2);
+  const last=d.weights[d.weights.length-1];
+  const close=last&&Math.abs(kg-last.kg)<=5;
+  const morning=nowHour>=5&&nowHour<=11;
+  const dayLabel=backfillDate?'昨天':'今天';
+  const hint=pattern?`这个时间你常记体重，${kg.toFixed(1)} 是${dayLabel}的体重吗？`
+    :close||morning?`${kg.toFixed(1)} 是${dayLabel}的体重吗？`
+    :`你发了一个数字 ${kg.toFixed(1)}，是${dayLabel}的体重吗？`;
+  openSheet(`<h2>确认一下</h2><p class="sub" style="font-size:16px;line-height:1.7">${hint}</p>
+  <div style="height:14px"></div>
+  <button class="btn" style="width:100%" onclick="closeSheet();saveWeight(${kg})">是，记为${dayLabel}体重</button>
+  <div style="height:10px"></div>
+  <button class="btn ghost" style="width:100%" onclick="closeSheet();sendMealText(pendingPureText)">不是，当食物记录发</button>`);
+}
+let cameraStream=null;
+async function openCamera(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    document.getElementById('fileCamera').click();return;
+  }
+  let stream;
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160}},audio:false});
+  }catch(e){
+    document.getElementById('fileCamera').click();return;
+  }
+  cameraStream=stream;
+  const ov=document.createElement('div');
+  ov.className='camera-overlay';ov.id='cameraOverlay';
+  ov.innerHTML=`<video id="cameraVideo" autoplay playsinline muted></video>
+    <button class="camera-close" onclick="closeCamera()" aria-label="关闭">×</button>
+    <button class="camera-shutter" onclick="shootPhoto()" aria-label="拍照"></button>
+    <button class="camera-album" onclick="document.getElementById('fileAlbum').click()" aria-label="从相册选">
+      <img src="${ASSETS.food}" alt=""></button>`;
+  document.body.appendChild(ov);
+  const v=document.getElementById('cameraVideo');
+  v.srcObject=stream;
+  v.play().catch(()=>{});
+}
+function closeCamera(){
+  if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null}
+  document.getElementById('cameraOverlay')?.remove();
+}
+async function shootPhoto(){
+  if(!beginSend('photo:'+Date.now()))return;
+  try{await shootPhotoInner()}finally{endSend()}
+}
+async function shootPhotoInner(){
+  const v=document.getElementById('cameraVideo');
+  if(!v||!v.videoWidth)return;
+  const c=document.createElement('canvas');
+  c.width=v.videoWidth;c.height=v.videoHeight;
+  c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+  const dataUrl=c.toDataURL('image/jpeg',.92);
+  const text=$('#msg')?$('#msg').value.trim():'';
+  closeCamera();
+  const clientId=addOptimistic(dataUrl,text); // 本地预览即时上屏，不等上传
+  const inp=document.getElementById('msg');if(inp){inp.value='';document.getElementById('sendBtn')?.classList.remove('show')}
+  const om=optimisticMeals.get(clientId);if(om)om._dataUrl=dataUrl;
+  await postOptimistic(clientId);
+}
+async function sendPhotos(input){
+  if(sendingNow){input.value='';return}
+  if(!beginSend('photos:'+Date.now())){input.value='';return}
+  try{await sendPhotosInner(input)}finally{endSend()}
+}
+async function sendPhotosInner(input){
+  const files=[...input.files];input.value='';
+  if(!files.length)return;
+  closeSheet();closeCamera();
+  const text=$('#msg')?$('#msg').value.trim():'';
+  const clientIds=files.map((f,i)=>addOptimistic(URL.createObjectURL(f),i===0?text:'')); // 全部即时上屏
+  const inp=document.getElementById('msg');if(inp){inp.value='';document.getElementById('sendBtn')?.classList.remove('show')}
+  clientIds.forEach((cid,i)=>{const om=optimisticMeals.get(cid);if(om)om._file=files[i]});
+  for(const cid of clientIds)await postOptimistic(cid);
+}
+function compress(file){return new Promise(res=>{
+  const img=new Image();img.onload=()=>{
+    const scale=Math.min(1,2048/Math.max(img.width,img.height));
+    const c=document.createElement('canvas');c.width=img.width*scale;c.height=img.height*scale;
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    res(c.toDataURL('image/jpeg',.9));URL.revokeObjectURL(img.src);
+  };img.src=URL.createObjectURL(file);
+})}
+function askWeight(){
+  const d=diary(),t=todayStr();
+  const todayW=d.weights.find(w=>w.date===t),last=d.weights[d.weights.length-1];
+  openSheet(`<h2>今日体重</h2><p class="sub">今早称的多少？</p>
+  <label>体重（千克）</label><input type="number" id="wkg" step="0.1" inputmode="decimal" placeholder="比如 58.2" value="${todayW?todayW.kg.toFixed(1):last?last.kg.toFixed(1):''}">
+  <div style="height:16px"></div><button class="btn" style="width:100%" onclick="saveWeight(parseFloat(document.getElementById('wkg').value),todayStr())">记下</button>`);
+  setTimeout(()=>document.getElementById('wkg')?.focus(),60);
+}
+async function saveWeight(kg,date){
+  if(!(kg>20&&kg<300)){toast('体重数字不对');return}
+  await api('/api/weights',{method:'POST',body:JSON.stringify({date:date||recordDate(),kg})});
+  closeSheet();await loadState();
+}
+async function cycleType(id){
+  const types=['早餐','午餐','加餐','晚餐','夜宵'];
+  const m=diary().meals.find(x=>x.id===id);
+  await api('/api/meals/'+id,{method:'PATCH',body:JSON.stringify({mealType:types[(types.indexOf(m.mealType)+1)%types.length]})});
+  await loadState();
+}
+async function delMeal(id){if(!confirm('删掉这餐？'))return;await api('/api/meals/'+id,{method:'DELETE'});await loadState()}
+async function confirmMeal(id){
+  await api('/api/meals/'+id,{method:'PATCH',body:JSON.stringify({confirm:true})});
+  await loadState();toast('已确认，计入今天');
+}
+function editMeal(id){
+  const m=diary().meals.find(x=>x.id===id);
+  const items=m.items.length?m.items:[{name:m.text||'这一餐',grams:'',kcal:'',protein:'',carbs:'',fat:''}];
+  $('#edit-'+id).innerHTML=`<div class="editgrid"><span class="hd">食物</span><span class="hd">克数</span><span class="hd">千卡</span>
+  ${items.map((i,x)=>`<input type="text" id="en-${id}-${x}" value="${esc(i.name)}">
+    <input type="number" id="eg-${id}-${x}" value="${i.grams||''}">
+    <input type="number" id="ek-${id}-${x}" value="${i.kcal||''}">`).join('')}</div>
+  <div class="row" style="display:flex;gap:10px;margin-top:12px">
+    <button class="btn small" onclick="saveEdit('${id}',${items.length})">保存并确认</button></div>`;
+}
+async function saveEdit(id,n){
+  const m=diary().meals.find(x=>x.id===id);
+  const items=[];
+  for(let x=0;x<n;x++){
+    const old=m.items[x]||{};
+    const grams=parseFloat($('#eg-'+id+'-'+x).value)||0,kcal=parseFloat($('#ek-'+id+'-'+x).value)||0;
+    const ratio=old.kcal?kcal/old.kcal:0;
+    items.push({name:$('#en-'+id+'-'+x).value,grams,kcal,
+      protein:(old.protein||0)*ratio,carbs:(old.carbs||0)*ratio,fat:(old.fat||0)*ratio,fiber:(old.fiber||0)*ratio});
+  }
+  await api('/api/meals/'+id,{method:'PATCH',body:JSON.stringify({items,confirm:true})});
+  await loadState();toast('已确认，计入今天');
+}
+function renderWeight(d){
+  const t=todayStr(),ws=[...d.weights].sort((a,b)=>a.date<b.date?-1:1);
+  const todayW=ws.find(w=>w.date===t),last=ws[ws.length-1],first=ws[0];
+  const prev=todayW?ws[ws.length-2]:last;
+  const diffPrev=todayW&&prev?todayW.kg-prev.kg:null;
+  const lost=first&&last?first.kg-last.kg:0;
+  const target=d.settings.targetKg;
+  const fmt=(v,s='')=>(v>0?'+':'')+v.toFixed(1)+s;
+  const remain=target&&last?Math.max(0,last.kg-target):null;
+  $('#view').innerHTML=`
+  <div class="weight-top">
+    <div class="herogroup"><div class="heroblock">
+      <span class="herolabel">今日体重</span>
+      <div class="weight-bignum">${todayW?clayNum(todayW.kg.toFixed(1)):'<span style="font-size:42px;font-weight:900;color:#fff;line-height:1">—</span>'}<span class="herounit">千克</span></div>
+      <span class="herosub">${diffPrev===null?'早上称完记一下':'比上次 <b>'+fmt(diffPrev)+'</b> 千克'}</span>
+    </div></div>
+    <div class="herogroup"><div class="heroblock">
+      <span class="herolabel">${lost>=0?'已减':'已增'}</span>
+      <div class="weight-bignum">${clayNum(Math.abs(lost).toFixed(1))}<span class="herounit">千克</span></div>
+      <span class="herosub">${target?'目标 <b>'+Number(target).toFixed(1)+'</b> 千克':'还没定目标'}</span>
+    </div></div>
+  </div>
+  ${readOnly()?'':`<div class="weight-actions">
+    <button class="btn" onclick="askWeight()">${todayW?'更新今日体重':'记下今日体重'}</button>
+  </div>`}
+  <div class="weight-key">
+    ${target?`<span>目标 <b>${Number(target).toFixed(1)}</b> 千克</span>`:''}
+    ${remain!==null?`<span>还差 <b>${remain.toFixed(1)}</b> 千克</span>`:''}
+    <span>记录 <b>${ws.length}</b> 天</span>
+  </div>
+  <div class="weight-hist-title">历史体重</div>
+  ${ws.length?[...ws].reverse().map((w,i,arr)=>{
+    const p=arr[i+1],df=p?w.kg-p.kg:null;
+    return `<div class="weight-hrow"><span class="wd">${w.date===t?'今天':w.date.slice(5).replace('-','月')+'日'}</span><span class="wk">${w.kg.toFixed(1)} 千克</span><span class="wdf ${df<0?'down':df>0?'up':''}">${df===null||df===0?'—':fmt(df)}</span></div>`;
+  }).join(''):'<div class="foodempty">还没有体重记录</div>'}`;
+}
+function stepWeight(n){const el=document.getElementById('wkg');const v=parseFloat(el.value)||58;el.value=(Math.round((v+n)*10)/10).toFixed(1)}
+function renderTrend(d){
+  const ws=d.weights;
+  let sentence='还没有体重记录，记下今早的体重就能看到变化。';
+  if(ws.length>=2){
+    const first=ws[0],last=ws[ws.length-1],diff=last.kg-first.kg;
+    const week=ws.filter(w=>(new Date(last.date)-new Date(w.date))<=7*864e5);
+    const avg=week.reduce((a,w)=>a+w.kg,0)/week.length;
+    sentence=diff<0?`一共轻了 ${Math.abs(diff).toFixed(1)}kg。`
+      :diff>0?`重了 ${diff.toFixed(1)}kg，慢慢来。`
+      :'体重很稳。';
+    if(d.settings.targetKg&&last.kg>d.settings.targetKg)sentence+=`离目标还差 ${(last.kg-d.settings.targetKg).toFixed(1)}kg。`;
+  }else if(ws.length===1)sentence=`起点 ${ws[0].kg.toFixed(1)}kg，明天再记一次就能看到变化。`;
+  let chart='';
+  if(ws.length===1){
+    chart=`<svg viewBox="0 0 520 190" style="width:100%;margin-top:10px">
+      <line x1="26" x2="494" y1="95" y2="95" stroke="#bfe6f7" stroke-width="3" stroke-dasharray="2 10" stroke-linecap="round"/>
+      <circle cx="260" cy="95" r="10" fill="#1599dc"/><circle cx="260" cy="95" r="17" fill="none" stroke="#4fc9f7" stroke-width="3" opacity=".55"/>
+      <text x="260" y="62" font-size="22" font-weight="800" fill="#0b6fb4" text-anchor="middle">${ws[0].kg.toFixed(1)}kg</text>
+      <text x="260" y="140" font-size="15" fill="#5d7d92" text-anchor="middle">起点在这里，明天再记一次，曲线就连起来啦</text>
+    </svg>`;
+  }else if(ws.length===0){
+    chart=`<svg viewBox="0 0 520 190" style="width:100%;margin-top:10px">
+      <line x1="26" x2="494" y1="95" y2="95" stroke="#bfe6f7" stroke-width="3" stroke-dasharray="2 10" stroke-linecap="round"/>
+      <text x="260" y="105" font-size="16" fill="#5d7d92" text-anchor="middle">记下今早的体重，这里会出现你的曲线</text>
+    </svg>`;
+  }
+  if(ws.length>=2){
+    const W=520,H=190,P=26;
+    const kgs=ws.map(w=>w.kg),min=Math.min(...kgs)-0.25,max=Math.max(...kgs)+0.25;
+    const X=i=>P+i*(W-2*P)/(ws.length-1),Y=kg=>H-P-(kg-min)*(H-2*P)/(max-min);
+    const pts=ws.map((w,i)=>X(i)+','+Y(w.kg)).join(' ');
+    chart=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;margin-top:10px">
+      ${d.settings.targetKg?`<line x1="${P}" x2="${W-P}" y1="${Math.min(H-P,Math.max(P+14,Y(d.settings.targetKg)))}" y2="${Math.min(H-P,Math.max(P+14,Y(d.settings.targetKg)))}" stroke="#ff7a59" stroke-dasharray="5 5"/><text x="${W-P}" y="${Math.min(H-P,Math.max(P+14,Y(d.settings.targetKg)))-6}" font-size="13" fill="#c24a28" text-anchor="end">目标 ${d.settings.targetKg}${d.settings.targetKg<min?' ↓':''}</text>`:''}
+      <polyline points="${pts}" fill="none" stroke="#1599dc" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+      ${ws.map((w,i)=>`<circle cx="${X(i)}" cy="${Y(w.kg)}" r="4.5" fill="#1599dc"/>`).join('')}
+      <text x="${X(0)}" y="${Y(ws[0].kg)-12}" font-size="14" fill="#5d7d92">${ws[0].kg.toFixed(1)}</text>
+      <text x="${X(ws.length-1)}" y="${Y(ws[ws.length-1].kg)-12}" font-size="15" font-weight="700" fill="#0b6fb4" text-anchor="end">${ws[ws.length-1].kg.toFixed(1)}</text>
+    </svg>`;
+  }
+  const days=[...Array(14)].map((_,i)=>{const dt=new Date();dt.setDate(dt.getDate()-13+i);
+    return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0')});
+  const budget=d.settings.kcalTarget||1800;
+  const kcals=days.map(day=>dayKcal(d,day)),maxK=Math.max(...kcals,budget);
+  const sentenceHtml=sentence.replace(/(\d+(?:\.\d+)?)/g,'<b>$1</b>');
+  $('#view').innerHTML=`<div class="card" style="margin-top:6px"><div class="trend-title">体重变化</div>${chart}<div class="trend-text">${sentenceHtml}</div></div>
+  <div class="card" style="margin-top:20px"><div class="trend-title">最近两周 每日预算<span class="budget-num">${budget}</span>千卡</div>
+  <div class="bars">${kcals.map((k,i)=>{const over=k>budget;return `<div class="barcol"><div class="bar ${over?'over':''}" style="height:${Math.max(3,k/maxK*82)}%" title="${days[i]} ${Math.round(k)}千卡"></div><span class="bardate ${over?'over':''} ${days[i]===todayStr()?'today':''}">${Number(days[i].slice(8))}</span></div>`}).join('')}</div>
+  <div class="sub trend-legend" style="margin-top:9px;display:flex;gap:16px"><span><span style="display:inline-block;width:14px;height:14px;border-radius:5px;background:#1599dc;vertical-align:-2px"></span> 没超过预算</span><span><span style="display:inline-block;width:14px;height:14px;border-radius:5px;background:#ff7a59;vertical-align:-2px"></span> 超过预算</span></div></div>`;
+}
+function renderHistory(d){
+  const [y,mo]=calMonth.split('-').map(Number);
+  const first=new Date(y,mo-1,1),startDay=(first.getDay()+6)%7,daysIn=new Date(y,mo,0).getDate();
+  const has=date=>d.meals.some(m=>m.date===date)||d.weights.some(w=>w.date===date);
+  let cells=['一','二','三','四','五','六','日'].map(x=>`<div class="hd">${x}</div>`).join('');
+  for(let i=0;i<startDay;i++)cells+='<div></div>';
+  for(let day=1;day<=daysIn;day++){
+    const date=`${y}-${String(mo).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+    cells+=`<div class="${date===todayStr()?'today':''} ${date===calDay?'sel':''}" onclick="calDay='${date}';render()">${day}${has(date)?'<div class="dot"></div>':''}</div>`;
+  }
+  const w=d.weights.find(x=>x.date===calDay);
+  $('#view').innerHTML=`<div class="card" style="margin-top:14px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <button class="btn ghost small" onclick="moveMonth(-1)">‹</button><b style="font-size:22px">${y}年${mo}月</b>
+      <button class="btn ghost small" onclick="moveMonth(1)">›</button></div>
+    <div class="cal">${cells}</div></div>
+    <div class="daylabel">${calDay}${w?' · '+w.kg.toFixed(1)+'kg':''}</div>
+    ${dayMeals(d,calDay).map(m=>mealHTML(d,m)).join('')||'<div class="empty">这天没有记录</div>'}`;
+}
+function moveMonth(n){const[y,mo]=calMonth.split('-').map(Number);const d=new Date(y,mo-1+n,1);
+  calMonth=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render()}
+function renderData(d){
+  const dates=[...new Set(d.meals.map(m=>m.date))].sort().reverse();
+  const target=d.settings.kcalTarget||1800,t=todayStr();
+  if(!dates.length){$('#view').innerHTML='<div class="foodempty">还没有食物记录<br>去和 Rainy 说说今天吃了什么吧</div>';return}
+  $('#view').innerHTML=dates.map(date=>{
+    const meals=dayMeals(d,date);
+    const confirmed=meals.filter(m=>m.status==='confirmed');
+    const total=Math.round(confirmed.reduce((a,m)=>a+(m.totals?.kcal||0),0));
+    const protein=Math.round(confirmed.reduce((a,m)=>a+(m.totals?.protein||0),0));
+    const carbs=Math.round(confirmed.reduce((a,m)=>a+(m.totals?.carbs||0),0));
+    const fat=Math.round(confirmed.reduce((a,m)=>a+(m.totals?.fat||0),0));
+    const remain=target-total;
+    const label=date===t?'今天':date.slice(5).replace('-','月')+'日';
+    const rows=meals.map(m=>{
+      const name=m.text||(m.items&&m.items.length?m.items.map(i=>i.name).join('、'):'食物照片');
+      const pend=m.status==='pending'?'<span class="fpend">待分析</span>'
+        :m.status!=='confirmed'?'<span class="fpend">待确认</span>':'';
+      const kcal=m.status==='pending'?'—':Math.round(m.totals?.kcal||0)+' 千卡';
+      return `<div class="foodrow"><span class="ftime">${m.time} ${m.mealType}</span><span class="fname">${esc(name)}</span>${pend}<span class="fkcal">${kcal}</span></div>`;
+    }).join('');
+    return `<section class="foodday">
+      <div class="foodday-head"><span class="foodday-date">${label}</span>
+      <span class="foodday-total">${total}<small>千卡</small></span>
+      <span class="foodday-remain">${remain>=0?'还能吃 '+remain+' 千卡':'已超出 '+Math.abs(remain)+' 千卡'}</span></div>
+      <div class="foodday-macros">蛋白 ${protein}g · 碳水 ${carbs}g · 脂肪 ${fat}g</div>
+      ${rows}</section>`;
+  }).join('');
+}
+function openSheet(html){$('#sheet').innerHTML=html;$('#modal').classList.add('open')}
+function closeSheet(){$('#modal').classList.remove('open');document.getElementById('navWeight')?.classList.remove('on');document.querySelectorAll('.bottomnav .topbtn[data-was-on]').forEach(e=>{e.classList.add('on');delete e.dataset.wasOn})}
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeSheet()});
+async function saveNickname(){try{await api('/api/nickname',{method:'PATCH',body:JSON.stringify({nickname:$('#s-nick').value})});toast('昵称改好啦');await loadState()}catch(e){toast(e.message)}}
+async function savePassword(){const v=$('#s-pass').value;if(v.length<4||v.length>20){toast('密码 4–20 位');return}try{await api('/api/password',{method:'PATCH',body:JSON.stringify({pin:v})});$('#s-pass').value='';toast('密码改好啦')}catch(e){toast(e.message)}}
+async function uploadAvatar(input){const f=input.files[0];if(!f)return;const dataUrl=await compress(f);
+  try{await api('/api/avatar',{method:'POST',body:JSON.stringify({photoDataUrl:dataUrl})});toast('头像换好啦');await loadState()}catch(e){toast(e.message)}}
+function renderSettings(d){
+  const s=S.own.settings;
+  $('#view').innerHTML=`<div class="settings-page">
+  <h2 class="pagetitle">设置</h2>
+  <div class="setgrid" style="gap:9px">
+    <div class="setcard">
+      <h3>昵称修改</h3>
+      <input type="text" id="s-nick" maxlength="12" value="${esc(S.me.nickname)}" style="text-align:center">
+      <button class="btn small" style="margin:12px auto 0;width:62%;display:block;padding:9px 16px;font-size:14px" onclick="saveNickname()">改名</button>
+    </div>
+    <div class="setcard">
+      <h3>密码修改</h3>
+      <input type="password" id="s-pass" maxlength="20" placeholder="新密码" style="text-align:center" autocomplete="new-password">
+      <button class="btn small" style="margin:12px auto 0;width:62%;display:block;padding:9px 16px;font-size:14px" onclick="savePassword()">修改</button>
+    </div>
+    <div class="setcard">
+      <h3>目标体重</h3>
+      <div style="position:relative;margin-top:10px"><input type="number" id="s-target" step="0.1" value="${s.targetKg||''}" placeholder="可不填" style="text-align:center;padding-right:52px"><span style="position:absolute;right:16px;top:50%;transform:translateY(-50%);color:#8aa3b5;font-size:14px;pointer-events:none">千克</span></div>
+      <button class="btn small" style="margin:12px auto 0;width:62%;display:block;padding:9px 16px;font-size:14px" onclick="saveSettings()">保存</button>
+    </div>
+    <div class="setcard">
+      <h3>热量目标</h3>
+      <div style="position:relative;margin-top:10px"><input type="number" id="s-kcal" value="${s.kcalTarget||1800}" style="text-align:center;padding-right:72px"><span style="position:absolute;right:16px;top:50%;transform:translateY(-50%);color:#8aa3b5;font-size:14px;pointer-events:none">千卡/天</span></div>
+      <button class="btn small" style="margin:12px auto 0;width:62%;display:block;padding:9px 16px;font-size:14px" onclick="saveSettings()">保存</button>
+    </div>
+    <div class="set-actions" style="grid-column:1/-1">
+      <button class="btn ghost set-action" onclick="deleteAccount()">注销删除</button>
+      <button class="btn ghost set-action" onclick="logout()">退出切换</button>
+    </div>
+    <div class="set-actions" style="grid-column:1/-1">${installButtonHTML('wide set-action')}<button class="btn ghost set-action" onclick="location.href=API_BASE+'/api/export.json'">导出数据</button></div>
+  </div>
+  </div>`;
+}
+function renderMemory(d){
+  $('#view').innerHTML=`<div class="pagecard">
+  <h2 class="pagetitle">${AGENT_NAME} 记住了什么</h2>
+  <p class="sub pagesub">长期记忆只属于你，可以改、可以删，删了 ${AGENT_NAME} 就不再引用。</p>
+  <div id="memoryBox"><p class="sub" style="text-align:center">加载中…</p></div>
+  </div>`;
+  loadMemory();
+}
+function renderRainy(d){
+  const pending=d.meals.filter(m=>m.status==='pending').length;
+  const h=+shParts().hour;
+  const status=pending?'正在帮你看照片，分析好就告诉你。'
+    :h>=22||h<6?'夜深啦，早点休息哦。'
+    :'好好吃饭，慢慢变轻。';
+  $('#view').innerHTML=`<div class="pagecard rainy-page">
+  <div class="rainy-big">${rainyVideoHTML()}</div>
+  <div class="rainy-status">${esc(S.me.nickname)}，${status}</div>
+  <div style="display:flex;gap:10px;margin-top:18px">
+    <button class="btn" style="flex:1" onclick="setView('chat')">和 Rainy 聊聊</button>
+    <button class="btn ghost" style="flex:1" onclick="setView('memory')">她记住了什么</button>
+  </div>
+  </div>`;
+}
+async function loadMemory(){
+  const d=await api('/api/memory');const box=document.getElementById('memoryBox');if(!box)return;
+  box.innerHTML=`
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+  <div><label>过敏 / 忌口</label><input type="text" id="m-allergies" value="${esc(d.profile.allergies)}" placeholder="比如：花生过敏"></div>
+  <div><label>偏好</label><input type="text" id="m-prefs" value="${esc(d.profile.preferences)}" placeholder="比如：喜欢清淡"></div></div>
+  <div style="height:12px"></div><button class="btn ghost" style="width:100%" onclick="saveProfile()">保存档案</button>
+  ${d.notes.filter(n=>n.status==='active').length?`<p class="sub" style="margin-top:18px">记忆笔记：</p>${d.notes.filter(n=>n.status==='active').map(n=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)"><span>${esc(n.content)}<br><span class="sub">你确认的${n.source_date?' · '+n.source_date:''}</span></span><span style="display:flex;gap:6px"><button class="btn ghost small" onclick="editNote('${n.id}')">这条不对</button><button class="btn danger small" onclick="delNote('${n.id}')">删除</button></span></div>`).join('')}`:'<p class="sub" style="margin-top:14px">还没有记忆笔记，聊久了会慢慢记下你的习惯。</p>'}
+  ${d.notes.filter(n=>n.status==='quarantine').length?`<p class="sub" style="margin-top:18px">Rainy 的猜测（还没确认，不会当真）：</p>${d.notes.filter(n=>n.status==='quarantine').map(n=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)"><span>${esc(n.content)}</span><span style="display:flex;gap:6px"><button class="btn ghost small" onclick="confirmNote('${n.id}')">是的</button><button class="btn danger small" onclick="delNote('${n.id}')">不是</button></span></div>`).join('')}`:''}
+  <label>加一条记忆</label><input type="text" id="m-note" placeholder="比如：我不喜欢被催">
+  <div style="height:12px"></div><button class="btn ghost" style="width:100%" onclick="addNote()">记下</button>
+  ${d.summaries.length?`<p class="sub" style="margin-top:18px">趋势摘要：</p>${d.summaries.map(x=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)"><span>${esc(x.content)}</span><button class="btn danger small" onclick="delSummary('${x.id}')">删除</button></div>`).join('')}`:''}`;
+}
+async function saveProfile(){await api('/api/memory/profile',{method:'PATCH',body:JSON.stringify({allergies:$('#m-allergies').value,preferences:$('#m-prefs').value,dislikes:'',commonFoods:[]})});toast('档案已保存')}
+async function addNote(){await api('/api/memory/notes',{method:'POST',body:JSON.stringify({content:$('#m-note').value})});loadMemory();toast('记下了')}
+async function confirmNote(id){await api('/api/memory/notes/'+id+'/confirm',{method:'POST',body:'{}'});loadMemory();toast('记下了')}
+async function editNote(id){const v=prompt('改成什么？');if(!v)return;await api('/api/memory/notes',{method:'POST',body:JSON.stringify({content:v,supersedesId:id})});loadMemory();toast('已按新说法记')}
+async function delNote(id){await api('/api/memory/notes/'+id,{method:'DELETE'});loadMemory();toast('已删除，不再引用')}
+async function delSummary(id){await api('/api/memory/summaries/'+id,{method:'DELETE'});loadMemory()}
+async function saveSettings(){
+  await api('/api/settings',{method:'POST',body:JSON.stringify({
+    heightCm:S.own.settings.heightCm||null,targetKg:parseFloat($('#s-target').value)||null,
+    kcalTarget:parseInt($('#s-kcal').value)||1800})});
+  await loadState();toast('已保存');
+}
+async function makeInvite(){
+  const d=await api('/api/pair/invite',{method:'POST',body:'{}'});
+  $('#pairBox').innerHTML=`<div class="card" style="text-align:center;margin-top:12px">
+    <div style="font-size:30px;font-weight:800;letter-spacing:4px">${d.code}</div>
+    <p class="sub">10 分钟内有效，用一次失效<br>${esc(d.link)}</p>
+    <button class="btn small" onclick="navigator.clipboard&&navigator.clipboard.writeText('${d.link}');toast('链接已复制')">复制配对链接</button></div>`;
+}
+async function redeemPair(code){
+  try{const d=await api('/api/pair/redeem',{method:'POST',body:JSON.stringify({code})});
+    closeSheet();await loadState();toast('已绑定，现在能看 '+d.ownerNickname+' 的日记')}
+  catch(e){toast(e.message)}
+}
+async function revokePair(id){await api('/api/pair/'+id,{method:'DELETE'});diaryKey='own';closeSheet();await loadState();toast('已解除')}
+async function loadTrash(){const d=await api('/api/trash');const box=document.getElementById('trashBox');if(!box)return;
+  box.innerHTML=d.trash.length?`<p class="sub">回收站（30 天内可恢复）：</p>${d.trash.map(t=>`<div style="display:flex;justify-content:space-between;padding:8px 0"><span>${t.date} ${esc(t.text||t.meal_type)}</span><button class="btn ghost small" onclick="restoreMeal('${t.id}')">恢复</button></div>`).join('')}`:''}
+async function restoreMeal(id){await api('/api/trash/'+id+'/restore',{method:'POST',body:'{}'});closeSheet();await loadState();toast('已恢复')}
+async function deleteAccount(){if(!confirm('注销后记录、照片、记忆全部删除，不可恢复。确定？'))return;
+  await api('/api/account',{method:'DELETE'});S=null;closeSheet();boot();toast('已注销删除')}
+async function logout(){await api('/api/logout',{method:'POST',body:'{}'});S=null;try{localStorage.removeItem('rainy-state-v1')}catch(e){}diaryKey='own';closeSheet();boot()}
+setInterval(()=>{if(S&&document.visibilityState==='visible'&&view!=='chat')loadState().catch(()=>{})},60000);
+let chatSig='',chatPolling=false;
+function stateSig(){try{const d=diary();return JSON.stringify([d.meals.map(m=>[m.id,m.status,m.comment,(m.items||[]).length]),(d.messages||[]).map(x=>x.id),d.weights.length])}catch(e){return ''}}
+async function pollChat(){if(chatPolling||!S||document.visibilityState!=='visible'||view!=='chat')return;chatPolling=true;
+  try{const ns=await api('/api/state');const old=S;S=ns;mergeOptimistic();const sig=stateSig();
+    if(sig!==chatSig){chatSig=sig;const inp=document.getElementById('msg');const val=inp?inp.value:'';const foc=document.activeElement===inp;
+      render();const ni=document.getElementById('msg');if(ni&&val){ni.value=val;document.getElementById('sendBtn')?.classList.toggle('show',true);if(foc)ni.focus()}
+      const v=document.getElementById('view');if(v)requestAnimationFrame(()=>{v.scrollTop=v.scrollHeight});}
+  }catch(e){}finally{chatPolling=false}}
+(function pollLoop(){const waiting=optimisticChats.size>0||[...optimisticMeals.values()].some(m=>m.status==='pending');setTimeout(async()=>{await pollChat();pollLoop()},waiting?350:1000)})();
+const twSeen=new Set(JSON.parse(sessionStorage.getItem('twSeen')||'[]'));
+function typewrite(){document.querySelectorAll('.tw').forEach(el=>{const id=el.dataset.tw;if(twSeen.has(id))return;twSeen.add(id);sessionStorage.setItem('twSeen',JSON.stringify([...twSeen]));const full=el.textContent;el.textContent='';let i=0;const t=setInterval(()=>{el.textContent=full.slice(0,++i);if(i>=full.length)clearInterval(t)},20);const card=el.closest('.analysis');if(card){card.querySelectorAll('.kcal,li,.sub').forEach((n,j)=>{n.style.opacity='0';n.style.transition='opacity .5s';setTimeout(()=>n.style.opacity='1',j*180)})}})}
+new MutationObserver(()=>typewrite()).observe(document.body,{childList:true,subtree:true});
+document.addEventListener('click',e=>{const b=e.target.closest('.photobtn,.sendbtn,.btn');if(b){b.classList.remove('jelly');void b.offsetWidth;b.classList.add('jelly')}});
+
+/* pwa-install-js:start */
+let deferredInstallPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();deferredInstallPrompt=e;
+  document.querySelectorAll('.installbtn').forEach(b=>b.classList.add('ready'));
+});
+window.addEventListener('appinstalled',()=>{
+  deferredInstallPrompt=null;
+  document.querySelectorAll('.installbtn,.installwrap').forEach(b=>b.remove());
+  toast('Rainy 已经到桌面啦');
+});
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register((API_BASE?'sw.js':'/sw.js')+'?v=cache5').then(reg=>{
+    const warm=()=>{if(!document.body.dataset.view){setTimeout(warm,10000);return}
+      const urls=[...Object.values(ASSETS).filter(v=>typeof v==='string'),
+      ...Object.values(ASSETS.clayDigits?.coral||{})]
+      .filter(u=>u.includes('assets/')&&/\.(webp|png)$/.test(u));
+      (reg.active||reg.installing||reg.waiting)?.postMessage({type:'warm',urls})};
+    const startWarm=()=>{if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:12000});
+      else setTimeout(warm,9000)};
+    if(document.readyState==='complete')startWarm();
+    else addEventListener('load',startWarm,{once:true});
+  }).catch(()=>{});
+}
+function isStandaloneApp(){
+  return window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+}
+function installButtonHTML(extra=''){
+  if(isStandaloneApp())return '<p class="sub" style="text-align:center;margin:0">已经在桌面打开啦</p>';
+  return `<button class="installbtn ${extra}" type="button" onclick="installRainy()" aria-label="把 Rainy 添加到桌面">添加到桌面</button>`;
+}
+async function installRainy(){
+  if(deferredInstallPrompt){
+    deferredInstallPrompt.prompt();
+    const choice=await deferredInstallPrompt.userChoice.catch(()=>null);
+    deferredInstallPrompt=null;
+    if(choice&&choice.outcome==='accepted')toast('正在把 Rainy 放到桌面…');
+    return;
+  }
+  const ua=navigator.userAgent||'';
+  const ios=/iPhone|iPad|iPod/i.test(ua);
+  const wechat=/MicroMessenger/i.test(ua);
+  const guide=wechat
+    ? '先点右上角 <b>···</b>，选择 <b>在浏览器打开</b>；再点浏览器菜单里的 <b>添加到主屏幕 / 安装应用</b>，名字填 <b>Rainy</b>。'
+    : ios
+      ? '点浏览器底部的 <b>分享</b> 按钮，向下找到 <b>添加到主屏幕</b>，名字填 <b>Rainy</b>，再点右上角 <b>添加</b>。'
+      : '手机点浏览器菜单 <b>⋮</b>，选择 <b>安装应用</b> 或 <b>添加到主屏幕</b>；电脑点地址栏右侧的 <b>安装图标</b>，或浏览器菜单里的 <b>保存并共享 → 安装 Rainy</b>。名字填 <b>Rainy</b>。';
+  openSheet(`<div style="text-align:center"><h2 style="margin:14px 0 6px">把 Rainy 放到桌面</h2>
+    <p class="installguide" style="text-align:left">${guide}</p>
+    <button class="btn" style="width:100%;margin-top:10px" onclick="closeSheet()">知道了</button></div>`);
+}
+/* pwa-install-js:end */
+
+boot().catch(e=>{if(!S&&!gateShown)renderGate();toast('网络有点慢，再试一次')});
+</script>
+</body>
+</html>
