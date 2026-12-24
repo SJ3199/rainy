@@ -641,6 +641,21 @@ font-size:15px;color:var(--text)}
 .gate-remembered{transition:opacity .65s ease,transform .65s ease}
 .gate-remembered.fade{opacity:0;transform:translateY(-8px)}
 /* gate-redesign:end */
+/* 注册热量推荐选项 */
+.gate-chips{display:flex;gap:9px;justify-content:flex-end;margin:14px 0 4px;flex-wrap:wrap}
+.gate-chip{border:0;cursor:pointer;border-radius:999px;padding:12px 18px;
+background:linear-gradient(180deg,#fff,#e3f4fd);color:var(--sea-d);
+font-size:16px;font-weight:900;box-shadow:0 4px 0 #9fd9f5,inset 0 3px 0 #fff;
+transition:transform .32s cubic-bezier(.34,1.9,.4,1)}
+.gate-chip:active{transform:translateY(3px) scale(.96)}
+.gate-chip.rec{background:linear-gradient(180deg,#ffb199,#ff7a59);color:#fff;
+box-shadow:0 4px 0 #d6532f,inset 0 3px 0 rgba(255,255,255,.55)}
+/* 空状态统一卡：一处只说一件事，不和背景文字叠 */
+.emptycard{margin:22px auto 0;max-width:340px;text-align:center;
+background:rgba(255,253,244,.95);border-radius:28px;padding:24px 22px;
+box-shadow:0 6px 0 rgba(11,111,180,.16),0 14px 28px rgba(11,111,180,.16),inset 0 3px 0 #fff}
+.emptycard b{display:block;font-size:18px;font-weight:900;color:var(--sea-d)}
+.emptycard p{margin:8px 0 0;font-size:14.5px;line-height:1.65;color:var(--muted);font-weight:700}
 /* 设置页四按钮统一大小颜色 */
 .set-actions{display:flex;gap:9px}
 .set-action{flex:1!important;width:auto!important;height:56px;min-height:56px;padding:0 10px!important;
@@ -949,7 +964,7 @@ function gateLeft(q){return `<div class="msg them">${RAINY_SVG}<div class="bubbl
 function gateSent(t){return `<div class="msg me"><div class="bubble">${esc(t)}</div></div>`}
 function gateInput(id,type,ph,fn){
   return `<div class="gate-inputrow"><div class="gate-inputbubble">
-    <input type="${type}" id="${id}" ${type!=='text'?'inputmode="numeric"':''} maxlength="24"
+    <input type="${type}" id="${id}" ${type==='number'?'inputmode="decimal" step="0.1"':type!=='text'?'inputmode="numeric"':''} maxlength="24"
       placeholder="${ph}" autocomplete="off"
       onkeydown="if(event.key==='Enter')${fn}()"
       onfocus="if(matchMedia('(pointer:coarse)').matches)setTimeout(()=>this.scrollIntoView({block:'center'}),320)">
@@ -1064,17 +1079,74 @@ async function gateNext(){
   if(!v){$('#cerr').textContent='先设置一个密码哦';return}
   if(v.length<4){$('#cerr').textContent='密码至少 4 位';return}
   if(!$('#consent').checked){$('#cerr').textContent='勾选同意隐私说明才能开始';return}
+  gateData={pin:v};gateCurrentStep();
+}
+function gateKg(v){const n=parseFloat(v);return n>25&&n<300?Math.round(n*10)/10:null}
+function gateCurrentStep(){
+  $('#gateCard').innerHTML=`${gateSent(gateName)}
+    ${gateLeft(`嗨，${esc(gateName)}！先告诉我，你现在多少千克？`)}
+    ${gateInput('gateCur','number','如 62.5','gateCurrentNext')}
+    <div class="gate-err" id="err"></div>`;
+  setTimeout(()=>$('#gateCur')?.focus(),80);
+}
+function gateCurrentNext(){
+  const kg=gateKg($('#gateCur').value);
+  if(!kg){$('#err').textContent='填一下现在的体重哦，如 62.5';return}
+  gateData.currentKg=kg;gateTargetStep();
+}
+function gateTargetStep(){
+  $('#gateCard').innerHTML=`${gateSent('现在 '+gateData.currentKg.toFixed(1)+' 千克')}
+    ${gateLeft('想慢慢变到多少千克呢？和现在一样也可以。')}
+    ${gateInput('gateTgt','number','如 55','gateTargetNext')}
+    <div class="gate-err" id="err"></div>`;
+  setTimeout(()=>$('#gateTgt')?.focus(),80);
+}
+function gateTargetNext(){
+  const kg=gateKg($('#gateTgt').value);
+  if(!kg){$('#err').textContent='填一下目标体重哦，如 55';return}
+  gateData.targetKg=kg;gateKcalStep();
+}
+/* 热量推荐：按当前体重估算（无身高年龄活动量，只是起点，设置里可改），不低于 1200 */
+function kcalRecommend(cur,tgt){
+  const losing=tgt<cur-0.05,gaining=tgt>cur+0.05;
+  const loF=losing?24:gaining?32:28,hiF=losing?28:gaining?36:32;
+  const lo=Math.max(1200,Math.round(cur*loF/50)*50);
+  const hi=Math.max(lo+150,Math.round(cur*hiF/50)*50);
+  const mid=Math.round((lo+hi)/2/50)*50;
+  return {lo,hi,mid};
+}
+function gateKcalStep(){
+  const r=kcalRecommend(gateData.currentKg,gateData.targetKg);
+  gateData.kcalRec=r;
+  $('#gateCard').innerHTML=`${gateSent('目标 '+gateData.targetKg.toFixed(1)+' 千克')}
+    ${gateLeft(`按你现在的体重估算，每天吃 ${r.lo}–${r.hi} 千卡比较稳妥。先用 ${r.mid} 千卡，之后在设置里随时能改。`)}
+    <div class="gate-chips">
+      <button class="gate-chip" onclick="gateFinish(${r.lo})">${r.lo}</button>
+      <button class="gate-chip rec" onclick="gateFinish(${r.mid})">${r.mid} 千卡</button>
+      <button class="gate-chip" onclick="gateFinish(${r.hi})">${r.hi}</button>
+    </div>
+    ${gateInput('gateKcal','number','或自己填','gateKcalCustom')}
+    <div class="gate-err" id="err"></div>`;
+}
+function gateKcalCustom(){
+  const n=Math.round(parseFloat($('#gateKcal').value));
+  if(!(n>=1200&&n<=4000)){$('#err').textContent='每日热量在 1200–4000 千卡之间哦';return}
+  gateFinish(n);
+}
+async function gateFinish(kcal){
   const name=gateName;
+  gateData.kcalTarget=kcal;
   enterHomeOptimistic();
   try{
-    finishEnter(await api('/api/identities',{method:'POST',body:JSON.stringify({nickname:name,pin:v,birthYear:null,consent:true})}));
+    finishEnter(await api('/api/identities',{method:'POST',body:JSON.stringify({
+      nickname:name,pin:gateData.pin,birthYear:null,consent:true,
+      currentKg:gateData.currentKg,targetKg:gateData.targetKg,kcalTarget:kcal})}));
   }catch(e){S=null;renderGate();gateName=name;
     if(/已经有人用了/.test(e.message)){
       try{const d=await api('/api/identities',{timeout:12000});identities=d.identities;identitiesLoaded=true;
         const f=identities.find(u=>u.nickname===name);if(f)selIdentity=f.id}catch(_){}
       gatePasswordStep();$('#err').textContent='这个名字已经注册啦，输入密码进入';return}
-    gateStep=1;gateAsk();
-    const c=$('#consent');if(c)c.checked=true;$('#cerr').textContent=e.message}
+    gateKcalStep();$('#err').textContent=e.message}
 }
 function enterHomeOptimistic(){
   /* 实时跳转：先进入主页，登录校验与数据加载在后台完成，不等网络 */
@@ -1083,7 +1155,9 @@ function enterHomeOptimistic(){
   try{const c=JSON.parse(localStorage.getItem('rainy-state-v1')||'null');
     if(c&&c.me&&c.own&&c.me.nickname===gateName)cached=c}catch(e){}
   S=cached||{me:{nickname:gateName},shared:[],
-    own:{owner:{nickname:gateName},meals:[],weights:[],messages:[],settings:{}}};
+    own:{owner:{nickname:gateName},meals:[],messages:[],
+      weights:gateData.currentKg?[{date:todayStr(),kg:gateData.currentKg}]:[],
+      settings:{targetKg:gateData.targetKg||null,kcalTarget:gateData.kcalTarget||null}}};
   restoreFailed();mergeOptimistic();render();
 }
 async function finishEnter(d){
@@ -1140,7 +1214,7 @@ function homeHTML(d){
     <div class="herogroup eat"><div class="heroblock">
       <div class="herolabel">已吃</div>
       <div class="heronumrow">${clayNum(kcal,'coral')}<span class="herounit">千卡</span></div>
-      <div class="herosub">${remain>=0?'还能吃':'已超出'} <b>${Math.abs(remain)}</b> 千卡</div>
+      <div class="herosub">${d.settings.kcalTarget?(remain>=0?'还能吃':'已超出')+' <b>'+Math.abs(remain)+'</b> 千卡':'先定每日热量'}</div>
     </div></div>
     <div class="herogroup lost"><div class="heroblock">
       <div class="herolabel">${lost>=0?'已减':'已增'}</div>
@@ -1369,7 +1443,7 @@ function shDateTime(ts){
 }
 function renderChat(d){
   const dates=[...new Set([...d.meals.map(m=>m.date),...d.weights.map(w=>w.date),...(d.messages||[]).filter(x=>x.kind==='text'||x.kind==='chat').map(x=>shDateTime(x.created_at).date)])].sort();
-  if(!dates.length){$('#view').innerHTML=`<div class="empty">还没有记录。<br>拍一张吃的东西，或者点「记体重」开始吧。</div>`;return}
+  if(!dates.length){$('#view').innerHTML=`<div class="emptycard"><b>还没有记录</b><p>拍一张吃的发给我，或者发一句今早的体重，我就开始陪你记啦。</p></div>`;return}
   $('#view').innerHTML=dates.map(date=>{
     const w=d.weights.find(x=>x.date===date);
     const label=date===todayStr()?'今天':date;
@@ -1619,8 +1693,8 @@ function renderWeight(d){
   <div class="weight-top">
     <div class="herogroup"><div class="heroblock">
       <span class="herolabel">今日体重</span>
-      <div class="weight-bignum">${todayW?clayNum(todayW.kg.toFixed(1)):'<span style="font-size:42px;font-weight:900;color:#fff;line-height:1">—</span>'}<span class="herounit">千克</span></div>
-      <span class="herosub">${diffPrev===null?'早上称完记一下':'比上次 <b>'+fmt(diffPrev)+'</b> 千克'}</span>
+      <div class="weight-bignum">${todayW?clayNum(todayW.kg.toFixed(1)):'<span style="font-size:34px;font-weight:900;color:#fff;line-height:1">—</span>'}<span class="herounit">千克</span></div>
+      <span class="herosub">${diffPrev===null?(todayW?'这是第一条记录':'早上称完记一下'):'比上次 <b>'+fmt(diffPrev)+'</b> 千克'}</span>
     </div></div>
     <div class="herogroup"><div class="heroblock">
       <span class="herolabel">${lost>=0?'已减':'已增'}</span>
@@ -1631,21 +1705,20 @@ function renderWeight(d){
   ${readOnly()?'':`<div class="weight-actions">
     <button class="btn" onclick="askWeight()">${todayW?'更新今日体重':'记下今日体重'}</button>
   </div>`}
-  <div class="weight-key">
-    ${target?`<span>目标 <b>${Number(target).toFixed(1)}</b> 千克</span>`:''}
-    ${remain!==null?`<span>还差 <b>${remain.toFixed(1)}</b> 千克</span>`:''}
+  ${ws.length?`<div class="weight-key">
+    ${remain!==null&&remain>0?`<span>还差 <b>${remain.toFixed(1)}</b> 千克</span>`:''}
     <span>记录 <b>${ws.length}</b> 天</span>
   </div>
   <div class="weight-hist-title">历史体重</div>
-  ${ws.length?[...ws].reverse().map((w,i,arr)=>{
+  ${[...ws].reverse().map((w,i,arr)=>{
     const p=arr[i+1],df=p?w.kg-p.kg:null;
     return `<div class="weight-hrow"><span class="wd">${w.date===t?'今天':w.date.slice(5).replace('-','月')+'日'}</span><span class="wk">${w.kg.toFixed(1)} 千克</span><span class="wdf ${df<0?'down':df>0?'up':''}">${df===null||df===0?'—':fmt(df)}</span></div>`;
-  }).join(''):'<div class="foodempty">还没有体重记录</div>'}`;
+  }).join('')}`:'<div class="emptycard"><b>还没有体重记录</b><p>记下今天的体重，这里就会出现你的历史。</p></div>'}`;
 }
 function stepWeight(n){const el=document.getElementById('wkg');const v=parseFloat(el.value)||58;el.value=(Math.round((v+n)*10)/10).toFixed(1)}
 function renderTrend(d){
   const ws=d.weights;
-  let sentence='还没有体重记录，记下今早的体重就能看到变化。';
+  let sentence='记下今早的体重，这里就会出现你的曲线。';
   if(ws.length>=2){
     const first=ws[0],last=ws[ws.length-1],diff=last.kg-first.kg;
     const week=ws.filter(w=>(new Date(last.date)-new Date(w.date))<=7*864e5);
@@ -1666,7 +1739,6 @@ function renderTrend(d){
   }else if(ws.length===0){
     chart=`<svg viewBox="0 0 520 190" style="width:100%;margin-top:10px">
       <line x1="26" x2="494" y1="95" y2="95" stroke="#bfe6f7" stroke-width="3" stroke-dasharray="2 10" stroke-linecap="round"/>
-      <text x="260" y="105" font-size="16" fill="#5d7d92" text-anchor="middle">记下今早的体重，这里会出现你的曲线</text>
     </svg>`;
   }
   if(ws.length>=2){
@@ -1684,13 +1756,15 @@ function renderTrend(d){
   }
   const days=[...Array(14)].map((_,i)=>{const dt=new Date();dt.setDate(dt.getDate()-13+i);
     return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0')});
-  const budget=d.settings.kcalTarget||1800;
-  const kcals=days.map(day=>dayKcal(d,day)),maxK=Math.max(...kcals,budget);
+  const budget=d.settings.kcalTarget||null;
+  const kcals=days.map(day=>dayKcal(d,day)),maxK=Math.max(...kcals,budget||0,1);
   const sentenceHtml=sentence.replace(/(\d+(?:\.\d+)?)/g,'<b>$1</b>');
+  const hasFood=kcals.some(k=>k>0);
   $('#view').innerHTML=`<div class="card" style="margin-top:6px"><div class="trend-title">体重变化</div>${chart}<div class="trend-text">${sentenceHtml}</div></div>
-  <div class="card" style="margin-top:20px"><div class="trend-title">最近两周 每日预算<span class="budget-num">${budget}</span>千卡</div>
-  <div class="bars">${kcals.map((k,i)=>{const over=k>budget;return `<div class="barcol"><div class="bar ${over?'over':''}" style="height:${Math.max(3,k/maxK*82)}%" title="${days[i]} ${Math.round(k)}千卡"></div><span class="bardate ${over?'over':''} ${days[i]===todayStr()?'today':''}">${Number(days[i].slice(8))}</span></div>`}).join('')}</div>
-  <div class="sub trend-legend" style="margin-top:9px;display:flex;gap:16px"><span><span style="display:inline-block;width:14px;height:14px;border-radius:5px;background:#1599dc;vertical-align:-2px"></span> 没超过预算</span><span><span style="display:inline-block;width:14px;height:14px;border-radius:5px;background:#ff7a59;vertical-align:-2px"></span> 超过预算</span></div></div>`;
+  <div class="card" style="margin-top:20px"><div class="trend-title">最近两周 每日预算${budget?'<span class="budget-num">'+budget+'</span>千卡':'未定'}</div>
+  ${hasFood?`<div class="bars">${kcals.map((k,i)=>{const over=budget&&k>budget;return `<div class="barcol"><div class="bar ${over?'over':''}" style="height:${Math.max(3,k/maxK*82)}%" title="${days[i]} ${Math.round(k)}千卡"></div><span class="bardate ${over?'over':''} ${days[i]===todayStr()?'today':''}">${Number(days[i].slice(8))}</span></div>`}).join('')}</div>
+  <div class="sub trend-legend" style="margin-top:9px;display:flex;gap:16px"><span><span style="display:inline-block;width:14px;height:14px;border-radius:5px;background:#1599dc;vertical-align:-2px"></span> 没超过预算</span><span><span style="display:inline-block;width:14px;height:14px;border-radius:5px;background:#ff7a59;vertical-align:-2px"></span> 超过预算</span></div>`
+  :'<div class="trend-text" style="margin-top:14px">记下第一餐，这里就会出现每天的热量。</div>'}</div>`;
 }
 function renderHistory(d){
   const [y,mo]=calMonth.split('-').map(Number);
@@ -1709,14 +1783,14 @@ function renderHistory(d){
       <button class="btn ghost small" onclick="moveMonth(1)">›</button></div>
     <div class="cal">${cells}</div></div>
     <div class="daylabel">${calDay}${w?' · '+w.kg.toFixed(1)+'kg':''}</div>
-    ${dayMeals(d,calDay).map(m=>mealHTML(d,m)).join('')||'<div class="empty">这天没有记录</div>'}`;
+    ${dayMeals(d,calDay).map(m=>mealHTML(d,m)).join('')||'<div class="emptycard"><b>这天没有记录</b></div>'}`;
 }
 function moveMonth(n){const[y,mo]=calMonth.split('-').map(Number);const d=new Date(y,mo-1+n,1);
   calMonth=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render()}
 function renderData(d){
   const dates=[...new Set(d.meals.map(m=>m.date))].sort().reverse();
   const target=d.settings.kcalTarget||1800,t=todayStr();
-  if(!dates.length){$('#view').innerHTML='<div class="foodempty">还没有食物记录<br>去和 Rainy 说说今天吃了什么吧</div>';return}
+  if(!dates.length){$('#view').innerHTML='<div class="emptycard"><b>还没有食物记录</b><p>去和 Rainy 说说今天吃了什么吧。</p></div>';return}
   $('#view').innerHTML=dates.map(date=>{
     const meals=dayMeals(d,date);
     const confirmed=meals.filter(m=>m.status==='confirmed');

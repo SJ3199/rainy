@@ -10,7 +10,7 @@ cd "$(dirname "$0")"
 # 避免把 5MB 二进制塞进 Git。素材哈希不变，拉到的就是同一份。
 SRC=./frontend
 [ -f "$SRC/index.html" ] || { echo "找不到 frontend/index.html" >&2; exit 1; }
-ASSET_BASE="${ASSET_BASE:-https://rainy.deepeed.dpdns.org}"
+ASSET_BASE="${ASSET_BASE:-https://diet-diary.shaojiang3199.workers.dev}"
 
 rm -rf dist
 mkdir -p dist/assets/pwa
@@ -26,7 +26,7 @@ cp "$SRC/index.html" dist/index.html
     /assets/pwa/scene-blur.webp
 } | sort -u | while read -r a; do
   mkdir -p "dist$(dirname "$a")"
-  curl -fsSL --retry 3 "$ASSET_BASE$a" -o "dist$a"
+  curl -fsSL --retry 3 -H "x-rainy-edgeone-proxy: 1" "$ASSET_BASE$a" -o "dist$a" || curl -fsSL --retry 3 "https://rainy.deepeed.dpdns.org$a" -o "dist$a"
 done
 
 # EdgeOne 同源版：API/照片走本站 /api、/photo 边缘函数代理，不再直连 deepeed/GitHub。
@@ -46,7 +46,7 @@ s = s.replace("const API_BASE=location.hostname.endsWith('.github.io')?'https://
 s = s.replace("gi.src='https://sj3199.github.io/rainy'+ASSETS.rainyGateHd",
               "gi.src=ASSETS.rainyGateHd")
 s = s.replace("navigator.serviceWorker.register((API_BASE?'sw.js':'/sw.js')+'?v=cache5')",
-              "navigator.serviceWorker.register('/sw.js?v=edgeone2')")
+              "navigator.serviceWorker.register('/sw.js?v=edgeone3')")
 p.write_text(s)
 PY
 
@@ -56,7 +56,7 @@ EOF
 
 # 同源真缓存 SW：素材 cache-first、导航秒开后台更新、视频 Range 切片；API/照片不进 SW。
 cat > dist/sw.js <<'EOF'
-const CACHE='rainy-edgeone-v2';
+const CACHE='rainy-edgeone-v3';
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil((async()=>{
   const c=await caches.open(CACHE);
   await Promise.allSettled(['/index.html','/assets/05f5dc15efc8.webp','/assets/080cd9132352.webp',
@@ -123,8 +123,8 @@ s = s.replace("const API_BASE='';",
               "const API_BASE=location.hostname.endsWith('.github.io')?'https://rainy.deepeed.dpdns.org':'';")
 s = s.replace("fetch('/api/identities'",
               "fetch((location.hostname.endsWith('.github.io')?'https://rainy.deepeed.dpdns.org':'')+'/api/identities'")
-s = s.replace("navigator.serviceWorker.register('/sw.js?v=edgeone2')",
-              "navigator.serviceWorker.register('sw.js?v=edgeone2')")
+s = s.replace("navigator.serviceWorker.register('/sw.js?v=edgeone3')",
+              "navigator.serviceWorker.register('sw.js?v=edgeone3')")
 s = s.replace('/assets/', 'assets/')
 p.write_text(s)
 m = Path('dist/manifest.webmanifest'); m.write_text(m.read_text().replace('/assets/', 'assets/'))
