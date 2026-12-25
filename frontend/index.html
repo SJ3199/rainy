@@ -989,7 +989,11 @@ function optimisticNow(){let latest=0;
   return new Date(Math.max(Date.now(),latest+1)).toISOString()}
 function mergeOptimistic(){if(!S||!S.own)return;
   for(const [cid,m] of optimisticMeals){
-    if(S.own.meals.some(x=>x.clientId===cid)){optimisticMeals.delete(cid);if(m.photoUrl&&m.photoUrl.startsWith('blob:'))URL.revokeObjectURL(m.photoUrl)}
+    const srv=S.own.meals.find(x=>x.clientId===cid);
+    if(srv){if(!srv.text&&m.text){srv.text=m.text;
+        if(!m._textRestored){m._textRestored=true;
+          api('/api/meals/'+srv.id,{method:'PATCH',body:JSON.stringify({text:m.text})}).catch(()=>{})}}
+      optimisticMeals.delete(cid);if(m.photoUrl&&m.photoUrl.startsWith('blob:'))URL.revokeObjectURL(m.photoUrl)}
     else if(!S.own.meals.some(x=>x.id===m.id))S.own.meals.push(m);
   }
   S.own.meals.sort((a,b)=>sentMsOf(a)-sentMsOf(b));
@@ -1001,7 +1005,13 @@ function mergeOptimistic(){if(!S||!S.own)return;
 }
 
 /* 待发送照片预览：选图不直发，可继续输文字一起发送 */
-let pendingPhotos=[],draftText='';
+let pendingPhotos=[],draftText=sessionStorage.getItem('rainy-draft')||'',draftComposing=false;
+function captureDraft(){if(window.__draftHold)return draftText;
+  const i=document.getElementById('msg');if(i)draftText=i.value;
+  try{draftText?sessionStorage.setItem('rainy-draft',draftText):sessionStorage.removeItem('rainy-draft')}catch(e){}
+  return draftText}
+function clearDraft(){draftText='';try{sessionStorage.removeItem('rainy-draft')}catch(e){}
+  const i=document.getElementById('msg');if(i)i.value=''}
 function addPendingPhotos(items){
   for(const it of items)pendingPhotos.push({id:crypto.randomUUID(),...it});
   if(view!=='chat')view='chat';
@@ -1016,8 +1026,10 @@ function removePendingPhoto(id){
   const inp=document.getElementById('msg');if(inp)inp.focus();
 }
 async function sendPendingPhotos(text){
-  const photos=[...pendingPhotos];pendingPhotos=[];draftText='';
+  const photos=[...pendingPhotos];pendingPhotos=[];
+  window.__draftHold=true;clearDraft();
   const cid=addOptimistic(photos[0].url,text,photos);
+  window.__draftHold=false;
   await postOptimistic(cid);
 }
 function addOptimistic(photoUrl,text,photos){
@@ -1043,7 +1055,8 @@ async function postOptimistic(clientId){const m=optimisticMeals.get(clientId);if
     const res=await api('/api/meals',{method:'POST',body:JSON.stringify({date:m.date,time:m.time,mealType:m.mealType,text:m.text,photoDataUrls,photoDataUrl:photoDataUrls?photoDataUrls[0]:null,clientId}),timeout:60000});
     if(window.__deletedClientIds&&window.__deletedClientIds.has(clientId)){optimisticMeals.delete(clientId);
       if(res&&res.id)await api('/api/pair/'+(res.chat?'chat':'meal')+'/'+res.id,{method:'DELETE'}).catch(()=>{})}
-    else if(res&&res.chat)dropOptimistic(clientId);
+    else if(res&&(res.chat||res.duplicate)){dropOptimistic(clientId);
+      if(res.duplicatePhoto)toast('这张发过啦，不重复计入')}
     persistFailed();await loadState();
   }catch(e){markFailed(clientId)}}
 function retryMeal(clientId){postOptimistic(clientId)}
@@ -1568,6 +1581,10 @@ function homeHTML(d){
   </div></div>`;
 }
 function render(){
+  captureDraft();
+  const _ov=document.getElementById('view');
+  if(_ov&&view==='chat'&&document.body.dataset.view==='chat'&&!(window.__chatForceBottom>Date.now()))
+    window.__chatScrollTop=_ov.scrollTop;
   if(typeof resetKbState==='function')resetKbState();
   document.body.dataset.view=view;
   const d=diary();if(!d){diaryKey='own';return render()}
@@ -1588,7 +1605,7 @@ function render(){
     <input type="file" id="fileCamera" accept="image/*" capture="environment" class="hidden" onchange="sendPhotos(this)">
     <input type="file" id="fileAlbum" accept="image/*" multiple class="hidden" onchange="sendPhotos(this)">
     <div class="inputwrap">
-      <input type="text" id="msg" value="${esc(draftText)}" placeholder="${pendingPhotos.length?'说说这张照片…':backfillDate?'补录昨天：食物或体重…':'吃了什么，或和 Rainy 聊聊…'}" oninput="draftText=this.value;document.getElementById('sendBtn').classList.toggle('show',!!this.value.trim()||pendingPhotos.length>0)" onkeydown="if(event.key==='Enter')sendText()">
+      <input type="text" id="msg" value="${esc(draftText)}" placeholder="${pendingPhotos.length?'说说这张照片…':backfillDate?'补录昨天：食物或体重…':'吃了什么，或和 Rainy 聊聊…'}" oninput="draftText=this.value;try{sessionStorage.setItem('rainy-draft',draftText)}catch(e){}document.getElementById('sendBtn').classList.toggle('show',!!this.value.trim()||pendingPhotos.length>0)" oncompositionstart="draftComposing=true" oncompositionend="draftComposing=false;draftText=this.value;try{sessionStorage.setItem('rainy-draft',draftText)}catch(e){}document.getElementById('sendBtn').classList.toggle('show',!!this.value.trim()||pendingPhotos.length>0)" onkeydown="if(event.key==='Enter'&&!draftComposing)sendText()">
       <button class="sendbtn${draftText.trim()||pendingPhotos.length?' show':''}" id="sendBtn" onclick="sendText()" aria-label="发送">↑</button>
     </div>
   </div></div>`:''}${bottomNavHTML()}`;
@@ -1958,7 +1975,7 @@ function yesterdayStr(){const d=new Date();d.setDate(d.getDate()-1);
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function exitBackfill(){backfillDate='';sessionStorage.removeItem('rainy-backfill');render();toast('好，回到今天啦')}
 async function sendText(){
-  const text=$('#msg')?$('#msg').value.trim():draftText.trim();
+  const text=captureDraft().trim();
   if(!text&&!pendingPhotos.length)return;
   if(!beginSend('text:'+text+':'+pendingPhotos.length))return;
   try{
@@ -2007,7 +2024,7 @@ async function sendChatText(text){
     created_at:optimisticNow(),_pending:true};
   optimisticChats.set(clientId,m);mergeOptimistic();render();
   const v=document.getElementById('view');if(v)requestAnimationFrame(()=>{v.scrollTop=v.scrollHeight});
-  const inp=document.getElementById('msg');if(inp){inp.value='';draftText='';document.getElementById('sendBtn')?.classList.toggle('show',pendingPhotos.length>0)}
+  const inp=document.getElementById('msg');if(inp){inp.value='';clearDraft();document.getElementById('sendBtn')?.classList.toggle('show',pendingPhotos.length>0)}
   await postChat(clientId);
 }
 async function postChat(clientId){
@@ -2022,7 +2039,7 @@ async function postChat(clientId){
 function retryChat(clientId){postChat(clientId)}
 async function sendMealText(text){
   const clientId=addOptimistic(null,text);
-  const inp=document.getElementById('msg');if(inp){inp.value='';draftText='';document.getElementById('sendBtn')?.classList.toggle('show',pendingPhotos.length>0)}
+  const inp=document.getElementById('msg');if(inp){inp.value='';clearDraft();document.getElementById('sendBtn')?.classList.toggle('show',pendingPhotos.length>0)}
   await postOptimistic(clientId);
 }
 let pendingPureText='';
@@ -2705,7 +2722,7 @@ setInterval(()=>{if(S&&document.visibilityState==='visible'&&view!=='chat'&&!win
 let chatSig='',chatPolling=false;
 function stateSig(){try{const d=diary();return JSON.stringify([d.meals.map(m=>[m.id,m.status,m.comment,m.mealType,(m.items||[]).map(i=>i.name+i.grams+i.kcal).join(',')]),(d.messages||[]).map(x=>x.id),d.weights.length])}catch(e){return ''}}
 let lastVersion=null;
-async function pollChat(){if(chatPolling||!S||document.visibilityState!=='visible'||view!=='chat'||window.__pairAnimating||window.__loadingOlder)return;chatPolling=true;
+async function pollChat(){if(chatPolling||draftComposing||!S||document.visibilityState!=='visible'||view!=='chat'||window.__pairAnimating||window.__loadingOlder)return;chatPolling=true;
   try{
     if(!readOnly()){
       const ver=await api('/api/version');
@@ -2713,7 +2730,7 @@ async function pollChat(){if(chatPolling||!S||document.visibilityState!=='visibl
       lastVersion=ver.v;
     }
     const ns=await api('/api/state');const old=S;S=ns;detectCorrections(old,ns);preserveOlder(old,S);mergeOptimistic();const sig=stateSig();
-    if(sig!==chatSig){chatSig=sig;const inp=document.getElementById('msg');const val=inp?inp.value:'';const foc=document.activeElement===inp;
+    if(sig!==chatSig){chatSig=sig;const inp=document.getElementById('msg');const val=inp?inp.value:draftText;draftText=val;const foc=document.activeElement===inp;
       const v0=document.getElementById('view');
       const anchored=!!(window.chatAnchorActive&&chatAnchorActive());
       const nearBottom=!anchored&&(!v0||v0.scrollHeight-v0.scrollTop-v0.clientHeight<320);
