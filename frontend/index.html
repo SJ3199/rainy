@@ -106,11 +106,10 @@ box-shadow:0 6px 0 rgba(11,111,180,.22),0 14px 28px rgba(11,111,180,.25),inset 0
 .sendbtn{width:50px;height:50px;border-radius:50%;border:0;cursor:pointer;flex:none;font-size:calc(22px*var(--font-scale,.8421));font-weight:900;color:#fff;
 background:linear-gradient(180deg,#4fc9f7,#1599dc);box-shadow:0 4px 0 #0b6fb4,inset 0 3px 0 rgba(255,255,255,.55);display:none}
 .sendbtn.show{display:block}
-.pending-photos{display:flex;gap:8px;padding:0 0 8px 90px;overflow-x:auto;scrollbar-width:none}
-.pending-photos::-webkit-scrollbar{display:none}
-.pending-thumb{position:relative;flex:none;width:56px;height:56px}
-.pending-thumb img{width:56px;height:56px;object-fit:cover;border-radius:16px;display:block;box-shadow:0 3px 0 rgba(11,111,180,.25)}
-.pending-thumb button{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;border:0;cursor:pointer;background:#1599dc;color:#fff;font-size:14px;font-weight:900;line-height:1;box-shadow:0 2px 0 #0b6fb4}
+.pending-photos{display:flex;flex-wrap:wrap;gap:10px;padding:4px 8px 10px 90px}
+.pending-thumb{position:relative;flex:none;width:64px;height:64px;padding:4px;background:linear-gradient(180deg,#fff,#eaf7ff);border:2px solid rgba(21,153,220,.35);border-radius:20px;box-shadow:0 4px 0 rgba(11,111,180,.28),inset 0 2px 0 #fff}
+.pending-thumb img{width:100%;height:100%;object-fit:cover;border-radius:14px;display:block}
+.pending-thumb button{position:absolute;top:2px;right:2px;width:18px;height:18px;padding:0;border-radius:50%;border:2px solid #fff;cursor:pointer;background:#1599dc;color:#fff;font-size:11px;font-weight:900;line-height:14px;box-shadow:0 2px 0 rgba(11,111,180,.45)}
 
 .sendbtn:active{transform:translateY(3px);box-shadow:0 1px 0 #0b6fb4}
 .sentence{font-size:calc(20px*var(--font-scale,.8421));font-weight:800;line-height:1.5}
@@ -1733,17 +1732,17 @@ function weightReply(d,w){
 }
 
 /* 已合并进餐的后发说明：并入照片气泡显示，不再单独成泡 */
-function mergedMealText(d,m){
-  const segs=[...new Set(String(m.text||'').split(/[；;]/).map(s=>s.trim()).filter(Boolean))];
-  const chatIds=(d.messages||[]).filter(a=>a.kind==='meal-chat'&&a.ref_id===m.id).map(a=>a.content);
-  const supps=(d.messages||[]).filter(x=>chatIds.includes(x.id))
-    .sort((a,b)=>String(a.created_at)<String(b.created_at)?-1:1);
-  for(const x of supps){
-    const c=String(x.content||'').trim();
-    if(c&&!segs.includes(c))segs.push(c);
-  }
-  return segs.join('；');
+/* 记录描述 = 食物名称摘要，不显示用户说明原话（如「这是今天的早餐」） */
+function mealSummary(m){
+  const names=(m.items||[]).map(i=>String(i.name||'').replace(/（.*?）/g,'').trim()).filter(Boolean);
+  if(names.length)return names.slice(0,4).join('、')+(names.length>4?'等':'');
+  const t=String(m.text||'').trim();
+  /* 还没分析完：说明句式不露原话，食物本身的文字（如「一个苹果」）照常显示 */
+  if(!t||/^(这|那|刚才|上一)|周[一二三四五六日天]|星期|礼拜|照片里|图里|里面是|补充|喝的|吃的/.test(t))
+    return m.photoUrl?'':'正在分析…';
+  return t;
 }
+function mergedMealText(d,m){return mealSummary(m)}
 function isMergedSupplement(d,x){
   if(x.role!=='user'||x.kind!=='chat')return false;
   if((d.messages||[]).some(a=>a.kind==='meal-chat'&&a.content===x.id))return true;
@@ -2300,7 +2299,7 @@ document.addEventListener('touchstart',e=>{
 /* chat-anchor:end */
 function editMeal(id){
   const m=diary().meals.find(x=>x.id===id);
-  const items=m.items.length?m.items:[{name:m.text||'这一餐',grams:'',kcal:'',protein:'',carbs:'',fat:''}];
+  const items=m.items.length?m.items:[{name:'这一餐',grams:'',kcal:'',protein:'',carbs:'',fat:''}];
   $('#edit-'+id).innerHTML=`<div class="editgrid"><span class="hd">食物</span><span class="hd">克数</span>
   ${items.map((i,x)=>`<input type="text" id="en-${id}-${x}" value="${esc(i.name)}" placeholder="食物名称">
     <input type="number" id="eg-${id}-${x}" value="${i.grams||''}" placeholder="克数">`).join('')}</div>
@@ -2459,7 +2458,7 @@ function renderData(d){
     const remain=target-total;
     const label=date===t?'今天':date.slice(5).replace('-','月')+'日';
     const rows=meals.map(m=>{
-      const name=m.text||(m.items&&m.items.length?m.items.map(i=>i.name).join('、'):'食物照片');
+      const name=mealSummary(m)||'食物照片';
       const pend=m.status==='pending'?'<span class="fpend">待分析</span>':'';
       const kcal=m.status==='pending'?'—':Math.round(m.totals?.kcal||0)+' 千卡';
       return `<div class="foodrow" data-pair="meal:${m.id}"${readOnly()?'':' data-swipe="1"'}><span class="ftime">${m.time} ${m.mealType}</span><span class="fname">${esc(name)}</span>${pend}<span class="fkcal">${kcal}</span></div>`;
@@ -2586,7 +2585,7 @@ async function redeemPair(code){
 }
 async function revokePair(id){await api('/api/pair/'+id,{method:'DELETE'});diaryKey='own';closeSheet();await loadState();toast('已解除')}
 async function loadTrash(){const d=await api('/api/trash');const box=document.getElementById('trashBox');if(!box)return;
-  box.innerHTML=d.trash.length?`<p class="sub">回收站（30 天内可恢复）：</p>${d.trash.map(t=>`<div style="display:flex;justify-content:space-between;padding:8px 0"><span>${t.date} ${esc(t.text||t.meal_type)}</span><button class="btn ghost small" onclick="restoreMeal('${t.id}')">恢复</button></div>`).join('')}`:''}
+  box.innerHTML=d.trash.length?`<p class="sub">回收站（30 天内可恢复）：</p>${d.trash.map(t=>`<div style="display:flex;justify-content:space-between;padding:8px 0"><span>${t.date} ${esc(t.summary||t.meal_type)}</span><button class="btn ghost small" onclick="restoreMeal('${t.id}')">恢复</button></div>`).join('')}`:''}
 async function restoreMeal(id){await api('/api/trash/'+id+'/restore',{method:'POST',body:'{}'});closeSheet();await loadState();toast('已恢复')}
 async function deleteAccount(){if(!confirm('注销后记录、照片、记忆全部删除，不可恢复。确定？'))return;
   await api('/api/account',{method:'DELETE'});S=null;closeSheet();boot();toast('已注销删除')}
