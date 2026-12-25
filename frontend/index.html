@@ -1304,7 +1304,7 @@ function mealFieldTexts(m){
   const t=m.totals||{kcal:0,protein:0,carbs:0,fat:0};
   return {kcal:String(Math.round(t.kcal||0)),
     macros:`蛋白 ${Math.round(t.protein||0)}g · 碳水 ${Math.round(t.carbs||0)}g · 脂肪 ${Math.round(t.fat||0)}g`,
-    comment:m.comment||'',
+    comment:String(m.comment||'').replace(/重新估算/g,'修改'),
     items:(m.items||[]).map(i=>`${i.name} ${i.grams?i.grams+'g · ':''}${Math.round(i.kcal||0)}千卡`)};
 }
 function diffField(oldText,newText){
@@ -1332,6 +1332,13 @@ function ensureCorrection(m){
 function addCorrectionField(a,key,field){
   if(field&&(field.oldMid||field.newMid))a.fields[key]=field;
 }
+function ensureModifyingFields(m,a){
+  if(Object.keys(a.fields).length)return a;
+  const texts=mealFieldTexts(m);
+  addCorrectionField(a,'kcal',diffField(texts.kcal,''));
+  addCorrectionField(a,'macros',diffField(texts.macros,''));
+  return a;
+}
 function correctionFieldText(m,key,current){
   const a=correctionAnims.get(m.id),f=a&&a.fields[key];
   if(!f)return current;
@@ -1353,8 +1360,12 @@ function detectCorrections(oldS,newS){
       const changed=[];
       for(const k of ['kcal','macros','comment'])if(oldT[k]!==newT[k])changed.push([k,oldT[k],newT[k]]);
       newT.items.forEach((txt,i)=>{if(oldT.items[i]!==undefined&&oldT.items[i]!==txt)changed.push(['item:'+i,oldT.items[i],txt])});
-      if(!changed.length)continue;
+      if(!changed.length&&!a)continue;
       if(!a)a=ensureCorrection(om);
+      for(const k of Object.keys(a.fields)){
+        if(a.fields[k].newText!==null&&a.fields[k].newText!==undefined)continue;
+        a.fields[k].newText=k.startsWith('item:')?(newT.items[+k.slice(5)]??a.fields[k].oldText):newT[k];
+      }
       for(const [k,oldText,newText] of changed){
         const f=a.fields[k];
         if(f)f.newText=newText;
@@ -1419,7 +1430,7 @@ function startCorrectionForEdit(m,newItems){
           addCorrectionField(a,'comment',midField(texts.comment,oi.name));
       }
     });
-    if(!Object.keys(a.fields).length)correctionAnims.delete(m.id);
+    ensureModifyingFields(m,a);
   }catch(e){}
 }
 function updateCorrectionDom(id,a){
@@ -1767,7 +1778,11 @@ function mealHTML(d,m,showReply=true,swipeReply=false,displayTime=''){
     ${m.status==='pending'&&!m.items.length?'<span>发送中…</span>':''}${m.status==='failed'?`<span style="color:#d64541;cursor:pointer;font-weight:700" onclick="retryMeal('${m.clientId}')">发送失败 · 点这里重试</span>`:''}
     ${readOnly()?'':`<span style="cursor:pointer" onclick="delPair('meal','${m.id}',this)">删除</span>`}</div>
   </div></div>`;
-  const ca=correctionAnims.get(m.id);
+  let ca=correctionAnims.get(m.id);
+  if(!ca&&m.status==='pending'&&m.items&&m.items.length&&!readOnly()){
+    ca=ensureModifyingFields(m,ensureCorrection(m));
+    setTimeout(runCorrections,0);
+  }
   const dm=ca?{...m,items:ca.oldMeal.items,totals:ca.oldMeal.totals,comment:ca.oldMeal.comment}:m;
   const dStatus=ca?ca.oldMeal.status:m.status;
   if((m.status!=='pending'&&m.status!=='failed')||ca){
@@ -1783,7 +1798,7 @@ function mealHTML(d,m,showReply=true,swipeReply=false,displayTime=''){
       </div>`}
     </div></div>`;
   }else if(showReply&&!readOnly()){
-    h+=`<div class="msg them" data-pair-reply="meal:${m.id}">${RAINY_SVG}<div class="bubble"><span class="typing">${m.items&&m.items.length?'正在重新估算':'正在输入中'}<span class="tdots"><i>.</i><i>.</i><i>.</i></span></span></div></div>`;
+    h+=`<div class="msg them" data-pair-reply="meal:${m.id}">${RAINY_SVG}<div class="bubble"><span class="typing">${m.items&&m.items.length?'正在修改':'正在输入中'}<span class="tdots"><i>.</i><i>.</i><i>.</i></span></span></div></div>`;
   }
   return h;
 }
@@ -2310,7 +2325,7 @@ function editMeal(id){
   $('#edit-'+id).innerHTML=`<div class="editgrid"><span class="hd">食物</span><span class="hd">克数</span>
   ${items.map((i,x)=>`<input type="text" id="en-${id}-${x}" value="${esc(i.name)}" placeholder="食物名称">
     <input type="number" id="eg-${id}-${x}" value="${i.grams||''}" placeholder="克数">`).join('')}</div>
-  <div class="sub" style="margin-top:8px">改好名称和克数，点确认我就按新的重新估算热量。</div>
+  <div class="sub" style="margin-top:8px">改好名称和克数，点确认我就按新的修改热量。</div>
   <div class="row" style="display:flex;gap:10px;margin-top:12px">
     <button class="btn small" onclick="saveEdit('${id}',${items.length})">确认修改</button></div>`;
   const box=$('#edit-'+id);requestAnimationFrame(()=>ensureEditVisible(box.querySelector('input')||box));
@@ -2326,7 +2341,7 @@ async function saveEdit(id,n){
   if(!items.length){toast('至少留一样食物');return}
   captureChatAnchor('[data-pair-reply="meal:'+id+'"]');
   if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
-  /* 只回退改动的那部分：删字→正在修改→重新估算后回填同一框，其余不动 */
+  /* 只回退改动的那部分：删字→正在修改→回填同一框，其余不动 */
   startCorrectionForEdit(m,items);render();runCorrections();
   try{
     await api('/api/meals/'+id,{method:'PATCH',body:JSON.stringify({reestimate:true,items})});
