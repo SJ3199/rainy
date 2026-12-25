@@ -1540,9 +1540,9 @@ function renderChat(d){
   if(!dates.length){$('#view').innerHTML=pullHtml+`<div class="emptycard"><b>还没有记录</b><p>拍一张吃的发给我，或者发一句今早的体重，我就开始陪你记啦。</p></div>`;return}
   $('#view').innerHTML=pullHtml+dates.map(date=>{
     const w=d.weights.find(x=>x.date===date&&x.source==='chat');
-    const label=date===todayStr()?'今天':date;
+    const label=date===todayStr()?'今天':date===yesterdayStr()?'昨天':date;
     return `<div class="daylabel">${label}</div>
-    ${w?`<div class="msg me" data-pair="weight:${date}"${readOnly()?'':' data-swipe="1"'}><div class="bubble">今早 ${w.kg.toFixed(1)}kg${readOnly()?'':`<div class="meta"><span style="cursor:pointer" onclick="delPair('weight','${date}',this)">删除</span></div>`}</div></div>
+    ${w?`<div class="msg me" data-pair="weight:${date}"${readOnly()?'':' data-swipe="1"'}><div class="bubble">${date===todayStr()?'今早':date===yesterdayStr()?'昨天早上':date} ${w.kg.toFixed(1)}kg${readOnly()?'':`<div class="meta"><span style="cursor:pointer" onclick="delPair('weight','${date}',this)">删除</span></div>`}</div></div>
           <div class="msg them" data-pair-reply="weight:${date}">${RAINY_SVG}<div class="bubble">${weightReply(d,w)}</div></div>`:''}
     ${(()=>{const ms=dayMeals(d,date);const lastPending=[...ms].reverse().find(x=>x.status==='pending');
       /* 严格按记录时间旧上新下：餐用 date+time，消息转上海时间；
