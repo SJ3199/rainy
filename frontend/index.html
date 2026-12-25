@@ -1544,7 +1544,7 @@ function dayMeals(d,date){return d.meals.filter(m=>m.date===date)}
 function dayKcal(d,date){const t=(d.dailyTotals||[]).find(x=>x.date===date);if(t)return t.kcal;return dayMeals(d,date).filter(m=>m.status==='confirmed').reduce((a,m)=>a+m.totals.kcal,0)}
 function addDaysStr(date,n){const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
 const chatFromByKey={},chatHasOlderByKey={};let calLoadingDay='';
-function mergeRangeInto(d,r){const mealIds=new Set(d.meals.map(m=>m.id));for(const m of r.meals)if(!mealIds.has(m.id))d.meals.push(m);d.meals.sort((a,b)=>`${a.date} ${a.time||''}`<`${b.date} ${b.time||''}`?-1:1);const msgIds=new Set((d.messages||[]).map(x=>x.id));d.messages=d.messages||[];for(const x of r.messages)if(!msgIds.has(x.id))d.messages.push(x);d.messages.sort((a,b)=>a.created_at<b.created_at?-1:1)}
+function mergeRangeInto(d,r){const byId=new Map(d.meals.map(m=>[m.id,m]));for(const m of r.meals)byId.set(m.id,m);d.meals=[...byId.values()].sort((a,b)=>`${a.date} ${a.time||''}`<`${b.date} ${b.time||''}`?-1:1);const msgById=new Map((d.messages||[]).map(x=>[x.id,x]));for(const x of r.messages)msgById.set(x.id,x);d.messages=[...msgById.values()].sort((a,b)=>a.created_at<b.created_at?-1:1)}
 async function fetchRange(from,to){const d=diary();const owner=readOnly()&&d.owner?'&owner='+encodeURIComponent(d.owner.id):'';const r=await api('/api/range?from='+from+'&to='+to+owner);mergeRangeInto(d,r);return r}
 async function loadOlderWeek(){if(window.__loadingOlder)return;const d=diary();const from=chatFromByKey[diaryKey]||d.windowFrom||addDaysStr(todayStr(),-6);const to=addDaysStr(from,-1),newFrom=addDaysStr(from,-7);window.__loadingOlder=true;const el=document.getElementById('pullLoad');if(el){el.classList.add('loading');el.style.height='44px';const t=el.querySelector('.pull-text');if(t)t.textContent='正在加载上一周…'}const v=document.getElementById('view');const oldH=v?v.scrollHeight:0,oldTop=v?v.scrollTop:0;try{const r=await fetchRange(newFrom,to);chatFromByKey[diaryKey]=newFrom;chatHasOlderByKey[diaryKey]=r.hasOlder;render();const nv=document.getElementById('view');if(nv){const keep=oldTop+(nv.scrollHeight-oldH);window.__keepScrollTop=keep;nv.scrollTop=keep;setTimeout(()=>{window.__keepScrollTop=null},700)}}catch(e){toast('加载失败，再拉一次试试');render()}finally{window.__loadingOlder=false}}
 async function selectCalDay(date){calDay=date;const d=diary();const loaded=d.meals.some(m=>m.date===date)||(d.messages||[]).some(x=>msgDate(x)===date);const has=(d.dailyTotals||[]).some(t=>t.date===date)||d.weights.some(w=>w.date===date);if(!loaded&&has&&date<(d.windowFrom||'9999')){calLoadingDay=date;render();try{await fetchRange(date,date)}catch(e){toast('这一天加载失败')}calLoadingDay='';render()}else render()}
@@ -2542,7 +2542,7 @@ function renderTrend(d){
   <div class="sub trend-legend" style="margin-top:9px;display:flex;gap:16px"><span><span style="display:inline-block;width:14px;height:14px;border-radius:5px;background:#1599dc;vertical-align:-2px"></span> 没超过预算</span><span><span style="display:inline-block;width:14px;height:14px;border-radius:5px;background:#ff7a59;vertical-align:-2px"></span> 超过预算</span></div>`
   :'<div class="trend-text" style="margin-top:14px">记下第一餐，这里就会出现每天的热量。</div>'}</div>`;
 }
-async function restoreDay(date){try{const r=await api('/api/restore-day',{method:'POST',body:JSON.stringify({date})});const n=(r.meals||0)+(r.weights||0)+(r.messages||0);await loadState();await fetchRange(date,date);render();toast(n?'已恢复这一天的 '+n+' 条记录':'这一天没有可恢复的记录')}catch(e){toast(e.message||'恢复失败，再试一次')}}
+async function restoreDay(date){try{const r=await api('/api/restore-day',{method:'POST',body:JSON.stringify({date})});const n=(r.meals||0)+(r.weights||0)+(r.messages||0)+(r.repaired||0);await loadState();const d=diary();d.meals=d.meals.filter(m=>m.date!==date);d.messages=(d.messages||[]).filter(x=>msgDate(x)!==date);await fetchRange(date,date);render();toast(n?'已拉取恢复这一天全部对话（修复 '+n+' 条）':'已拉取这一天全部对话')}catch(e){toast(e.message||'恢复失败，再试一次')}}
 function renderHistory(d){
   const [y,mo]=calMonth.split('-').map(Number);
   const first=new Date(y,mo-1,1),startDay=(first.getDay()+6)%7,daysIn=new Date(y,mo,0).getDate();
@@ -2558,9 +2558,9 @@ function renderHistory(d){
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
       <button class="btn ghost small" onclick="moveMonth(-1)">‹</button><b style="font-size:calc(22px*var(--font-scale,.8421))">${y}年${mo}月</b>
       <button class="btn ghost small" onclick="moveMonth(1)">›</button></div>
-    <div class="cal">${cells}</div></div>
+    <div class="cal">${cells}</div>
+    ${readOnly()?'':`<div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn ghost small" onclick="restoreDay('${calDay}')">恢复当天</button></div>`}</div>
     <div class="daylabel">${calDay}${w?' · '+w.kg.toFixed(1)+'kg':''}</div>
-    ${readOnly()?'':`<button class="btn" style="display:block;width:100%;margin:0 auto 14px;padding:14px 18px;font-size:calc(17px*var(--font-scale,.8421));font-weight:800" onclick="restoreDay('${calDay}')">恢复 ${Number(calDay.slice(5,7))}月${Number(calDay.slice(8))}日当天记录</button>`}
     ${calLoadingDay===calDay?'<div class="pull-load loading"><span class="pull-spin"></span><span class="pull-text">正在加载这一天…</span></div>':''}
     ${(()=>{const ev=[...dayMeals(d,calDay).map((m,i)=>({t:m.time||'00:00',i,h:mealHTML(d,m,true,true)})),
       ...d.weights.filter(w=>w.source==='chat'&&w.date===calDay).map((w,i)=>({t:'08:00',i:5000+i,h:weightPairHTML(d,w)})),
