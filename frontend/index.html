@@ -1092,6 +1092,9 @@ let gateStep=0,gateData={};
 let gateName='';
 function gateLeft(q){return `<div class="msg them">${RAINY_SVG}<div class="bubble">${q}</div></div>`}
 function gateSent(t){return `<div class="msg me"><div class="bubble">${esc(t)}</div></div>`}
+/* 输密码时点名字气泡回改名字（名字输错不用刷新重来） */
+function gateNameBubble(){return `<div class="msg me"><div class="bubble" role="button" title="点这里改名字" style="cursor:pointer" onclick="gateBackToName()">${esc(gateName)}</div></div>`}
+function gateBackToName(){selIdentity=null;gateData={};gateStep=0;gateNameStep(gateName)}
 function gateInput(id,type,ph,fn){
   return `<div class="gate-inputrow"><div class="gate-inputbubble">
     <input type="${type}" id="${id}" ${type==='number'?'inputmode="decimal" step="0.1"':type!=='text'?'inputmode="numeric"':''} maxlength="24"
@@ -1173,10 +1176,11 @@ function renderGate(){
   window.visualViewport?.addEventListener('resize',gateKbWatch);
   gateNameStep();
 }
-function gateNameStep(){
+function gateNameStep(prefill){
   $('#gateCard').innerHTML=`${gateLeft('你回来啦！')}
     ${gateInput('gateName','text','输入你的名字','gateSubmitName')}
     <div class="gate-err" id="err"></div>`;
+  if(prefill){const el=$('#gateName');el.value=prefill;setTimeout(()=>{el.focus();el.select()},80)}
 }
 async function gateSubmitName(){
   const v=$('#gateName').value.trim();
@@ -1187,14 +1191,14 @@ async function gateSubmitName(){
   else{gateData={nick:v};gateStep=1;gateAsk()}
 }
 function gatePasswordStep(){
-  $('#gateCard').innerHTML=`${gateLeft('你回来啦！')}${gateSent(gateName)}
+  $('#gateCard').innerHTML=`${gateLeft('你回来啦！')}${gateNameBubble()}
     ${gateLeft('请输入密码')}
     ${gateInput('pin','password','输入密码','login')}
     <div class="gate-err" id="err"></div>`;
   setTimeout(()=>$('#pin')?.focus(),80);
 }
 function gateAsk(){
-  $('#gateCard').innerHTML=`${gateSent(gateName)}
+  $('#gateCard').innerHTML=`${gateNameBubble()}
     ${gateLeft(`嗨，${esc(gateName)}！我是 Rainy！<br>请输入密码`)}
     ${gateInput('newpin','password','设置密码','gateNext')}
     <div class="gate-consent">
