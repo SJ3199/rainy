@@ -906,6 +906,37 @@ border:3px solid rgba(21,153,220,.25);border-top-color:#1599dc}
 .set-actions{gap:10px}
 .setcard{padding:12px}
 .font-slider-card{margin-top:0;padding:6px 4px 2px}
+
+/* delete-confirm-v3:start */
+/* 删除确认（预览 v3 定版）：画面中部、左右留边 38px、半透明黑蒙版渐显、
+   Rainy 小人探头（身体被卡片上边遮住）、轻投影；左保留蓝宽、右确认橙半宽 */
+.modal.delete-confirm{align-items:center;background:rgba(10,35,55,.42);
+animation:deleteShadeIn .28s ease both}
+@keyframes deleteShadeIn{from{background:rgba(10,35,55,0)}to{background:rgba(10,35,55,.42)}}
+.modal.delete-confirm .sheet{position:relative;width:calc(100% - 76px);max-width:none;
+margin:0 38px;padding:0;background:transparent;border-radius:0;box-shadow:none;
+overflow:visible;animation:deleteCardIn .32s cubic-bezier(.34,1.45,.4,1) both}
+@keyframes deleteCardIn{from{opacity:0;transform:translateY(24px) scale(.96)}
+to{opacity:1;transform:translateY(13px) scale(1)}}
+.delete-peek{position:absolute;left:50%;bottom:calc(100% - 6px);transform:translateX(-50%);
+width:138px;z-index:0;pointer-events:none;display:block}
+.delete-card{position:relative;z-index:1;background:linear-gradient(180deg,#ffffff,#fff8ea);
+border-radius:30px;padding:30px 22px 22px;
+box-shadow:0 3px 0 rgba(11,111,180,.12),0 14px 30px rgba(10,60,95,.22),inset 0 2px 0 rgba(255,255,255,.9)}
+.delete-card h2{margin:0;text-align:center;color:#173f5f;
+font-size:calc(25px*var(--font-scale,.8421));font-weight:800;letter-spacing:.4px}
+.delete-actions{display:flex;gap:12px;margin-top:22px}
+.delete-actions button{border:0;border-radius:999px;height:54px;padding:0;cursor:pointer;
+display:flex;align-items:center;justify-content:center;text-align:center;color:#fff;
+font-size:calc(20px*var(--font-scale,.8421));font-weight:800;line-height:1;
+letter-spacing:2px;text-indent:2px}
+.delete-keep{flex:2;background:linear-gradient(180deg,#63d2f8,#1aa3e2);
+box-shadow:0 3px 0 #0e7fb8,inset 0 2px 0 rgba(255,255,255,.55)}
+.delete-confirm-btn{flex:1;background:linear-gradient(180deg,#ffa58c,#ff7d5c);
+box-shadow:0 3px 0 #dd5f3d,inset 0 2px 0 rgba(255,255,255,.55)}
+@media (prefers-reduced-motion:reduce){
+.modal.delete-confirm,.modal.delete-confirm .sheet{animation:none}}
+/* delete-confirm-v3:end */
 </style>
 </head>
 <body>
@@ -928,6 +959,7 @@ ASSETS.gear='/assets/eadab425cb1c.webp';ASSETS.back='/assets/8ac7f0d728c5.webp';
 ASSETS.rainyVideo='/assets/2cc1c42a03cc.webm';
 ASSETS.rainyVideoFast='/assets/a85038a50796.webm';
 ASSETS.rainyFinal='/assets/ec18e26b07ab.webp';
+ASSETS.deletePeek='/assets/0e72f84f78f5.webp';
 ASSETS.clayDigits={"coral":{"0":"/assets/9b879d5b4686.webp","1":"/assets/c29eef209b44.webp","2":"/assets/7f7a6b127fa4.webp","3":"/assets/526c096ce5f6.webp","4":"/assets/ce888b81cfd7.webp","5":"/assets/b5ef0392c3fc.webp","6":"/assets/0593f2a27311.webp","7":"/assets/f2e6875fa316.webp","8":"/assets/7b13875e382e.webp","9":"/assets/9c198756cefa.webp",".":"/assets/6a899ec4d2bd.webp"}};
 const RAINY_SVG=`<img class="avatar" src="${ASSETS.avatar}" alt="Rainy">`;
 
@@ -2200,12 +2232,13 @@ function restoreSwipeRows(row,replies){
 function askPairDelete(row,type,id,replies){
   if(!row||row.dataset.deleting)return;
   window.__pendingPairDelete={row,type,id,replies:replies||pairReplyRows(row)};
-  openSheet(`<h2 style="text-align:center">是否确认删除这条对话？</h2>
-  <div style="height:16px"></div>
-  <div style="display:flex;gap:12px">
-    <button class="btn" style="flex:1" onclick="cancelPairDelete()">取消</button>
-    <button class="btn" style="flex:1;background:linear-gradient(180deg,#ffa087,#ff7a59);box-shadow:0 5px 0 #d6532f,0 10px 18px rgba(214,83,47,.3),inset 0 3px 0 rgba(255,255,255,.55)" onclick="confirmPairDelete()">删除</button>
-  </div>`);
+  openSheet(`<img class="delete-peek" src="${ASSETS.deletePeek}" alt="">
+  <div class="delete-card"><h2>是否删除这条对话？</h2>
+  <div class="delete-actions">
+    <button class="delete-keep" onclick="cancelPairDelete()">保留</button>
+    <button class="delete-confirm-btn" onclick="confirmPairDelete()">确认</button>
+  </div></div>`);
+  $('#modal').classList.add('delete-confirm');
 }
 function cancelPairDelete(){
   const p=window.__pendingPairDelete;window.__pendingPairDelete=null;
@@ -2221,7 +2254,7 @@ function delPair(type,id,el){
 }
 async function delMeal(id){delPair('meal',id,null)}
 /* 横划删除：整条横条区域向右划，80px 触发（快速轻扫 32px+速度也可），没到弹回；
-   Rainy 回复镜像向左跟随，松手先弹「是否确认删除这条对话？」，确认后成对滑出，取消弹回。Rainy 行没有 data-swipe，不能单独删。 */
+   Rainy 回复镜像向左跟随，松手先弹中部删除确认（是否删除这条对话？保留/确认），确认后成对滑出，保留弹回。Rainy 行没有 data-swipe，不能单独删。 */
 (function(){
   let sw=null;
   document.addEventListener('pointerdown',e=>{
@@ -2566,7 +2599,7 @@ function renderTrend(d){
   <div class="sub trend-legend" style="margin-top:9px;display:flex;gap:16px"><span><span style="display:inline-block;width:14px;height:14px;border-radius:5px;background:#1599dc;vertical-align:-2px"></span> 没超过预算</span><span><span style="display:inline-block;width:14px;height:14px;border-radius:5px;background:#ff7a59;vertical-align:-2px"></span> 超过预算</span></div>`
   :'<div class="trend-text" style="margin-top:14px">记下第一餐，这里就会出现每天的热量。</div>'}</div>`;
 }
-async function restoreDay(date){try{const r=await api('/api/restore-day',{method:'POST',body:JSON.stringify({date})});const n=(r.meals||0)+(r.weights||0)+(r.messages||0)+(r.repaired||0);await loadState();const d=diary();d.meals=d.meals.filter(m=>m.date!==date);d.messages=(d.messages||[]).filter(x=>msgDate(x)!==date);await fetchRange(date,date);render();toast(n?'已拉取恢复这一天全部对话（修复 '+n+' 条）':'已拉取这一天全部对话')}catch(e){toast(e.message||'恢复失败，再试一次')}}
+async function restoreDay(date){try{const r=await api('/api/restore-day',{method:'POST',body:JSON.stringify({date})});const n=(r.meals||0)+(r.weights||0)+(r.messages||0)+(r.repaired||0);await loadState();const d=diary();d.meals=d.meals.filter(m=>m.date!==date);d.messages=(d.messages||[]).filter(x=>msgDate(x)!==date);await fetchRange(date,date);render();toast(n?'已拉取恢复这一天全部对话（修复 '+n+' 条）':'这一天没有可恢复的删除')}catch(e){toast(e.message||'恢复失败，再试一次')}}
 function renderHistory(d){
   const [y,mo]=calMonth.split('-').map(Number);
   const first=new Date(y,mo-1,1),startDay=(first.getDay()+6)%7,daysIn=new Date(y,mo,0).getDate();
@@ -2628,8 +2661,8 @@ function renderData(d){
       ${rows}${needLoad?`<div class="foodrow" style="justify-content:center;cursor:pointer;color:#0b6fb4;font-weight:700" onclick="loadDayData('${date}')">加载这一天明细（${tot.count} 餐）</div>`:''}</section>`;
   }).join('');
 }
-function openSheet(html){$('#sheet').innerHTML=html;$('#modal').classList.add('open')}
-function closeSheet(){if(window.__pendingPairDelete){const p=window.__pendingPairDelete;window.__pendingPairDelete=null;restoreSwipeRows(p.row,p.replies)}$('#modal').classList.remove('open');document.getElementById('navWeight')?.classList.remove('on');document.querySelectorAll('.bottomnav .topbtn[data-was-on]').forEach(e=>{e.classList.add('on');delete e.dataset.wasOn})}
+function openSheet(html){$('#modal').classList.remove('delete-confirm');$('#sheet').innerHTML=html;$('#modal').classList.add('open')}
+function closeSheet(){if(window.__pendingPairDelete){const p=window.__pendingPairDelete;window.__pendingPairDelete=null;restoreSwipeRows(p.row,p.replies)}$('#modal').classList.remove('open','delete-confirm');document.getElementById('navWeight')?.classList.remove('on');document.querySelectorAll('.bottomnav .topbtn[data-was-on]').forEach(e=>{e.classList.add('on');delete e.dataset.wasOn})}
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeSheet()});
 async function saveNickname(){try{await api('/api/nickname',{method:'PATCH',body:JSON.stringify({nickname:$('#s-nick').value})});toast('昵称改好啦');await loadState()}catch(e){toast(e.message)}}
 async function savePassword(){const v=$('#s-pass').value;if(v.length<4||v.length>20){toast('密码 4–20 位');return}try{await api('/api/password',{method:'PATCH',body:JSON.stringify({pin:v})});$('#s-pass').value='';toast('密码改好啦')}catch(e){toast(e.message)}}
@@ -2741,8 +2774,8 @@ async function redeemPair(code){
 }
 async function revokePair(id){await api('/api/pair/'+id,{method:'DELETE'});diaryKey='own';closeSheet();await loadState();toast('已解除')}
 async function loadTrash(){const d=await api('/api/trash');const box=document.getElementById('trashBox');if(!box)return;
-  box.innerHTML=d.trash.length?`<p class="sub">回收站（30 天内可恢复）：</p>${d.trash.map(t=>`<div style="display:flex;justify-content:space-between;padding:8px 0"><span>${t.date} ${esc(t.text||t.meal_type)}</span><button class="btn ghost small" onclick="restoreMeal('${t.id}')">恢复</button></div>`).join('')}`:''}
-async function restoreMeal(id){await api('/api/trash/'+id+'/restore',{method:'POST',body:'{}'});closeSheet();await loadState();toast('已恢复')}
+  box.innerHTML=d.trash.length?`<p class="sub">回收站（仅删除当天可恢复，次日定版）：</p>${d.trash.map(t=>`<div style="display:flex;justify-content:space-between;padding:8px 0"><span>${t.date} ${esc(t.text||t.meal_type)}</span><button class="btn ghost small" onclick="restoreMeal('${t.id}')">恢复</button></div>`).join('')}`:''}
+async function restoreMeal(id){try{await api('/api/trash/'+id+'/restore',{method:'POST',body:'{}'});closeSheet();await loadState();toast('已恢复')}catch(e){toast(e.message||'恢复失败')}}
 async function deleteAccount(){if(!confirm('注销后记录、照片、记忆全部删除，不可恢复。确定？'))return;
   await api('/api/account',{method:'DELETE'});S=null;closeSheet();boot();toast('已注销删除')}
 function logout(){/* 立刻回登录注册页，退出接口后台跑；再次登录前等它完成防清新会话 */
