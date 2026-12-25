@@ -101,16 +101,17 @@ header .title{font-size:calc(25px*(.55 + .45*var(--font-scale,.8421)));font-weig
 .me .bubble.photo-bubble .meal-text{width:var(--pw);margin-left:auto;overflow-wrap:break-word;word-break:break-word}
 .me .bubble.photo-bubble.multi .meal-text{width:270px;max-width:76vw}
 .me .bubble.photo-bubble .meta{justify-content:flex-end}
-/* 卡片弹窗看图：圆角3:4卡浮在蒙版上，左右露上一张/下一张一点画面 */
+/* 卡片弹窗看图：每张外框统一固定3:4竖版，左右露上一张/下一张一点画面 */
 #photoViewer{position:fixed;inset:0;z-index:999;background:rgba(4,18,28,.88);display:none;touch-action:none;overflow:hidden;opacity:0;transition:opacity .25s ease}
 #photoViewer.open{display:block;opacity:1}
-#photoViewer .pv-track{position:absolute;left:50%;top:46%;display:flex;gap:14px;will-change:transform}
-#photoViewer .pv-card{flex:none;width:min(76vw,340px);aspect-ratio:3/4;padding:10px;border-radius:34px;background:linear-gradient(180deg,#fffef8,#fff6e8);border:3px solid #35b6ec;box-shadow:0 7px 0 #1a8fc7,0 20px 36px rgba(2,32,52,.45),inset 0 3px 0 #fff,inset 0 -3px 0 rgba(53,182,236,.25)}
-#photoViewer .pv-frame{width:100%;height:100%;border-radius:25px;overflow:hidden;background:linear-gradient(180deg,#eaf7fd,#d8f0fa);border:2px solid rgba(53,182,236,.55);box-shadow:inset 0 2px 6px rgba(11,111,180,.18);display:flex;align-items:center;justify-content:center}
-#photoViewer .pv-card img{width:100%;height:100%;object-fit:contain;display:block;user-select:none;-webkit-user-drag:none;transform-origin:center;will-change:transform}
+#photoViewer .pv-track{position:absolute;left:50%;top:46%;display:flex;align-items:center;gap:-6px;will-change:transform}
+#photoViewer .pv-card{flex:none;width:min(76vw,340px);aspect-ratio:3/4;padding:10px;transform-origin:center;will-change:transform,opacity,filter;border-radius:34px;background:linear-gradient(180deg,#fffef8,#fff6e8);border:3px solid #35b6ec;box-shadow:0 7px 0 #1a8fc7,0 20px 36px rgba(2,32,52,.45),inset 0 3px 0 #fff,inset 0 -3px 0 rgba(53,182,236,.25)}
+#photoViewer .pv-frame{position:relative;width:100%;height:100%;border-radius:25px;overflow:hidden;background:linear-gradient(180deg,#eaf7fd,#d8f0fa);border:2px solid rgba(53,182,236,.55);box-shadow:inset 0 2px 6px rgba(11,111,180,.18);display:flex;align-items:center;justify-content:center}
+/* 照片高度=内框高度,宽度等比自动;不拉伸 */
+#photoViewer .pv-card .pv-img{flex:none;width:auto;height:100%;max-width:none;object-fit:fill;display:block;user-select:none;-webkit-user-drag:none;transform-origin:center;will-change:transform}
 #photoViewer .pv-count{position:absolute;top:calc(env(safe-area-inset-top,0px) + 16px);left:0;right:0;text-align:center;color:#fff;font-weight:800;font-size:14px;pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.5)}
 /* 滑动提示：LottieFiles Swipe Gesture Hint 原JSON双向播放，小尺寸3趟渐隐 */
-#photoViewer .pv-hint{position:absolute;left:50%;top:calc(46% + min(50.7vw,227px) + 14px);width:115px;height:39px;transform:translateX(-50%);pointer-events:none;opacity:0}
+#photoViewer .pv-hint{position:absolute;left:50%;top:calc(46% + 160px);width:115px;height:39px;transform:translateX(-50%);pointer-events:none;opacity:0}
 .meta{font-size:calc(12px*var(--font-scale,.8421));opacity:.85;margin-top:7px;display:flex;gap:9px;align-items:center}
 .mealtype{cursor:pointer;text-decoration:underline dotted}
 .analysis{width:86%}
@@ -727,8 +728,8 @@ td,th{padding:9px 6px}
 /* 食物页：无大白框，每日热量 + 食物记录小行 */
 .foodday{margin:2px 2px 20px}
 .foodday-head{display:flex;align-items:center;gap:calc(11px*var(--font-scale,.8421));flex-wrap:nowrap;min-height:calc(25px*(.55 + .45*var(--font-scale,.8421)))}
-.foodday-date{background:rgba(255,253,244,.94);color:var(--sea-d);border-radius:999px;
-padding:calc(2px*var(--font-scale,.8421)) calc(14px*var(--font-scale,.8421));font-size:calc(14px*var(--font-scale,.8421));font-weight:900;line-height:1.25;white-space:nowrap;
+.foodday-date{display:inline-flex;align-items:center;justify-content:center;background:rgba(255,253,244,.94);color:var(--sea-d);border-radius:999px;
+padding:calc(4px*var(--font-scale,.8421)) calc(14px*var(--font-scale,.8421)) calc(2px*var(--font-scale,.8421));font-size:calc(14px*var(--font-scale,.8421));font-weight:900;line-height:1;white-space:nowrap;
 box-shadow:0 2px 0 rgba(11,111,180,.16),inset 0 2px 0 #fff}
 .foodday-total{display:inline-flex;align-items:baseline;font-size:calc(23px*(.55 + .45*var(--font-scale,.8421)));font-weight:900;color:#fff;line-height:1;text-shadow:none;white-space:nowrap}
 .foodday-total small{font-size:calc(13px*var(--font-scale,.8421));margin-left:2px}
@@ -1850,7 +1851,7 @@ function isMergedSupplement(d,x){
     &&String(m.text||'').split(/[；;]/).map(t=>t.trim()).includes(c));
 }
 
-/* 卡片弹窗看图：3:4圆角卡+左右露边；单点关闭、双击框内放大(框不动)后拖动看细节、
+/* 卡片弹窗看图：统一固定3:4竖框+左右露边，照片等比至框高；单点关闭、双击框内放大(框不动)后拖动看细节、
    未放大时左右跟手滑切卡(与放大拖动分工不重叠)；可滑到对话里上下其他照片。
    滑动提示为下载的 LottieFiles Swipe Gesture Hint 原JSON双向播放(Simple License)。 */
 const expandedStacks=new Set();
@@ -1902,13 +1903,35 @@ function pvEl(){let el=document.getElementById('photoViewer');
     el.innerHTML='<div class="pv-track"></div><div class="pv-count"></div>'+PV_HINT_SVG;
     document.body.appendChild(el);bindPhotoViewer(el)}
   return el}
+function pvFitImage(img){
+  /* 外框固定3:4不随照片变;CSS已让照片高度=内框高度、宽度等比居中,
+     这里只清掉旧版自适应高度留下的内联尺寸 */
+  const frame=img.closest('.pv-frame'),card=img.closest('.pv-card');
+  if(card)card.style.width='';
+  if(frame)frame.style.aspectRatio='';
+  if(document.getElementById('photoViewer')?.classList.contains('open'))pvApply(false)}
 function pvCardW(){return Math.min(innerWidth*.76,340)}
 function pvApply(animate){
-  const el=pvEl(),track=el.querySelector('.pv-track'),w=pvCardW();
+  const el=pvEl(),track=el.querySelector('.pv-track'),cards=[...track.children];
+  const cur=cards[pv.i];
+  const curW=cur?cur.offsetWidth:pvCardW();
+  const curX=cur?cur.offsetLeft:0;
   track.style.transition=animate?'transform .32s cubic-bezier(.25,.9,.3,1)':'none';
-  track.style.transform=`translate(${-w/2-pv.i*(w+14)+pv.dragX}px,-50%)`;
-  [...track.children].forEach((card,k)=>{
-    const img=card.querySelector('img');
+  track.style.transform=`translate(${-curX-curW/2+pv.dragX}px,-50%)`;
+  const hint=el.querySelector('.pv-hint');
+  if(hint&&cur)hint.style.top=`calc(46% + ${cur.offsetHeight/2+14}px)`;
+  /* 借 Swiper coverflow 的归一化中心偏移逻辑(不引库):离中心越远越小,
+     滑动中按连续位置逐帧缩放,靠近中心缓缓放大到最大,两侧略小 */
+  const step=curW-6,pos=pv.i-pv.dragX/step;
+  cards.forEach((card,k)=>{
+    const d=Math.min(Math.abs(k-pos),2);
+    const scale=1-.12*Math.min(d,1)-.04*Math.max(0,d-1);
+    card.style.transition=animate?'transform .32s cubic-bezier(.25,.9,.3,1),opacity .32s ease,filter .32s ease':'none';
+    card.style.transform=`scale(${scale})`;
+    card.style.opacity=String(1-.18*Math.min(d,1));
+    card.style.filter=`brightness(${1-.12*Math.min(d,1)})`;
+    card.style.zIndex=String(100-Math.round(d*10));
+    const img=card.querySelector('.pv-img');
     if(k===pv.i)img.style.transform=`translate(${pv.tx}px,${pv.ty}px) scale(${pv.scale})`;
     else img.style.transform=''});
   el.querySelector('.pv-count').textContent=pv.urls.length>1?`${pv.i+1} / ${pv.urls.length}`:''}
@@ -1923,12 +1946,18 @@ function openPhotoViewer(json,i){
   const cur=mealUrls[i||0];const idx=pv.urls.indexOf(cur);
   pv.i=idx>=0?idx:(i||0);pv.scale=1;pv.tx=0;pv.ty=0;pv.dragX=0;
   const el=pvEl(),track=el.querySelector('.pv-track');
-  track.innerHTML=pv.urls.map(u=>`<div class="pv-card"><div class="pv-frame"><img src="${u}" alt="照片" draggable="false"></div></div>`).join('');
+  track.innerHTML=pv.urls.map(u=>`<div class="pv-card"><div class="pv-frame"><img class="pv-img" src="${u}" alt="照片" draggable="false"></div></div>`).join('');
+  track.querySelectorAll('.pv-img').forEach(img=>{if(img.complete)pvFitImage(img);else img.addEventListener('load',()=>pvFitImage(img),{once:true})});
   el.classList.add('open');pvApply(false);
   pvHintPlay(el)}
 function closePhotoViewer(){pvHintToken++;pvEl().classList.remove('open')}
 function pvClampPan(){
-  const w=pvCardW(),h=w*4/3,mx=w*(pv.scale-1)/2,my=h*(pv.scale-1)/2;
+  const frame=pvEl().querySelectorAll('.pv-frame')[pv.i];
+  const img=frame?frame.querySelector('.pv-img'):null;
+  const w=frame?frame.clientWidth:pvCardW(),h=frame?frame.clientHeight:w*4/3;
+  /* 照片显示高=h、显示宽按原比例;放大后按实际显示尺寸限位拖动 */
+  const dispW=img&&img.naturalWidth?h*img.naturalWidth/img.naturalHeight:w;
+  const mx=Math.max(0,(dispW*pv.scale-w)/2),my=h*(pv.scale-1)/2;
   pv.tx=Math.max(-mx,Math.min(mx,pv.tx));pv.ty=Math.max(-my,Math.min(my,pv.ty))}
 function bindPhotoViewer(el){
   let pts=new Map(),start=null,lastTap=0,tapTimer=null;
@@ -1969,6 +1998,8 @@ function bindPhotoViewer(el){
         else lastTap=now}}
     start=null};
   el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+  addEventListener('resize',()=>{if(el.classList.contains('open'))
+    el.querySelectorAll('.pv-img').forEach(pvFitImage)});
   document.addEventListener('keydown',e=>{
     if(!el.classList.contains('open'))return;
     if(e.key==='Escape')closePhotoViewer();
