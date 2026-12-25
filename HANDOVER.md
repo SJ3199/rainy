@@ -105,7 +105,8 @@ Rainy 分析热量营养并回一条分析卡，或自由聊天陪伴；数据�
 ## 注册收集与空状态（2026-12-25）
 - 新用户注册：名字→密码+隐私同意→当前体重→目标体重→每日热量（按当前体重估算推荐区间，减重 24–28 千卡/千克、维持 28–32、增重 32–36，下限 1200，可选推荐值或自填，设置可改）→进首页。当前体重记为今日体重，目标/热量写 settings+user_profile。
 - 空状态统一 emptycard，一页只说一件事：体重页无记录不再 pill+标题+空文三叠、目标不重复；趋势空曲线不叠字、无食物不画平线柱+图例；对话/食物/历史空状态同卡。没定热量时首页不拿默认 1800 冒充（settings.kcalTarget 未定为 null）。
-- 部署：Worker wrangler deploy + Git push SJ3199/rainy main（EdgeOne 自动部署，build.sh 素材从 Worker 回源拉取）。SW 缓存 rainy-edgeone-v3。
+- 部署：Worker wrangler deploy + Git push SJ3199/rainy main（EdgeOne 自动部署，build.sh 素材从 Worker 回源拉取）。SW 缓存 rainy-edgeone-v17。
+- 修改餐食：编辑框只填食物名/克数（不填千卡），点「确认修改」后原回答框显示「正在重新估算」，中转按修正信息重估热量营养回填同一餐（原已确认的恢复已计入）；PATCH /api/meals/:id {reestimate:true,items:[{name,grams}]}。
 
 - 注册三项可跳过（2026-12-25）：当前/目标体重、每日热量每步有「先跳过，直接进入」，空填发送也跳过；已填的保留，未填为 null，之后设置里填。后端 Worker 58fff37c，Git 99d9fef，SW rainy-edgeone-v5。
 - 新老用户进入（2026-12-25）：新名字→「嗨，名字！我是 Rainy！/请输入密码」→输密码即建号（没输密码退出不存）→Rainy 欢迎语→收集三项（可跳过，/api/onboarding 保存）；老用户输密码直接进主页。SW rainy-edgeone-v7。

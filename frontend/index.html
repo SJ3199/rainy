@@ -92,7 +92,7 @@ header .title{font-size:calc(25px*(.55 + .45*var(--font-scale,.8421)));font-weig
 .analysis .kcal{font-size:calc(30px*(.55 + .45*var(--font-scale,.8421)));font-weight:900;color:var(--coral)}
 .analysis ul{margin:8px 0;padding-left:18px}
 .analysis .row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
-.editgrid{display:grid;grid-template-columns:1fr 64px 72px;gap:8px;margin-top:10px}
+.editgrid{display:grid;grid-template-columns:1fr 84px;gap:8px;margin-top:10px}
 .editgrid input{padding:10px;font-size:calc(14px*var(--font-scale,.8421));border-radius:14px;border-width:2px}
 .editgrid .hd{font-size:calc(12px*var(--font-scale,.8421));color:var(--muted)}
 .inputbar{position:fixed;left:0;right:0;bottom:calc(112px + env(safe-area-inset-bottom));z-index:21;padding:0 30px}
@@ -1498,7 +1498,7 @@ function mealHTML(d,m,showReply=true,swipeReply=false){
     ${m.photoUrl?`<img src="${apiUrl(m.photoUrl)}" alt="食物照片" loading="lazy" decoding="async">`:''}
     ${m.text?`<div style="margin-top:${m.photoUrl?8:0}px">${esc(m.text)}</div>`:''}
     <div class="meta"><span>${m.time}</span><span class="mealtype" ${readOnly()?'':`onclick="cycleType('${m.id}')"`}>${m.mealType}</span>
-    ${m.status==='pending'?'<span>发送中…</span>':''}${m.status==='failed'?`<span style="color:#d64541;cursor:pointer;font-weight:700" onclick="retryMeal('${m.clientId}')">发送失败 · 点这里重试</span>`:''}
+    ${m.status==='pending'&&!m.items.length?'<span>发送中…</span>':''}${m.status==='failed'?`<span style="color:#d64541;cursor:pointer;font-weight:700" onclick="retryMeal('${m.clientId}')">发送失败 · 点这里重试</span>`:''}
     ${readOnly()?'':`<span style="cursor:pointer" onclick="delPair('meal','${m.id}',this)">删除</span>`}</div>
   </div></div>`;
   if(m.status!=='pending'&&m.status!=='failed'){
@@ -1514,7 +1514,7 @@ function mealHTML(d,m,showReply=true,swipeReply=false){
       </div>`}
     </div></div>`;
   }else if(showReply&&!readOnly()){
-    h+=`<div class="msg them" data-pair-reply="meal:${m.id}">${RAINY_SVG}<div class="bubble"><span class="typing">正在输入中<span class="tdots"><i>.</i><i>.</i><i>.</i></span></span></div></div>`;
+    h+=`<div class="msg them" data-pair-reply="meal:${m.id}">${RAINY_SVG}<div class="bubble"><span class="typing">${m.items&&m.items.length?'正在重新估算':'正在输入中'}<span class="tdots"><i>.</i><i>.</i><i>.</i></span></span></div></div>`;
   }
   return h;
 }
@@ -1547,7 +1547,7 @@ function renderChat(d){
     ${(()=>{const ms=dayMeals(d,date);const lastPending=[...ms].reverse().find(x=>x.status==='pending');
       /* 严格按记录时间旧上新下：餐用 date+time，消息转上海时间；
          同分钟以原始顺序为序，typing/分析回复在 mealHTML 内紧跟该餐 */
-      const ev=[...ms.map((m,i)=>({t:`${m.date} ${m.time||'00:00'}`,i,h:mealHTML(d,m,m.status!=='pending'||m===lastPending)})),
+      const ev=[...ms.map((m,i)=>({t:`${m.date} ${m.time||'00:00'}`,i,h:mealHTML(d,m,m.status!=='pending'||(m.items&&m.items.length)||m===lastPending)})),
         ...(d.messages||[]).filter(x=>((x.role==='user'&&x.kind==='chat')||((x.author==='agent'||x.author==='rainy')&&x.kind==='text'&&x.content&&!/^\d{4}-\d{2}-\d{2}$/.test(x.ref_id||'')))&&shDateTime(x.created_at).date===date)
           .map((x,i)=>{const lt=shDateTime(x.created_at);
             if(x.role==='user'){const answered=(d.messages||[]).some(a=>a.role==='agent'&&a.ref_id===x.id);
@@ -1898,25 +1898,29 @@ async function confirmMeal(id){
 function editMeal(id){
   const m=diary().meals.find(x=>x.id===id);
   const items=m.items.length?m.items:[{name:m.text||'这一餐',grams:'',kcal:'',protein:'',carbs:'',fat:''}];
-  $('#edit-'+id).innerHTML=`<div class="editgrid"><span class="hd">食物</span><span class="hd">克数</span><span class="hd">千卡</span>
-  ${items.map((i,x)=>`<input type="text" id="en-${id}-${x}" value="${esc(i.name)}">
-    <input type="number" id="eg-${id}-${x}" value="${i.grams||''}">
-    <input type="number" id="ek-${id}-${x}" value="${i.kcal||''}">`).join('')}</div>
+  $('#edit-'+id).innerHTML=`<div class="editgrid"><span class="hd">食物</span><span class="hd">克数</span>
+  ${items.map((i,x)=>`<input type="text" id="en-${id}-${x}" value="${esc(i.name)}" placeholder="食物名称">
+    <input type="number" id="eg-${id}-${x}" value="${i.grams||''}" placeholder="克数">`).join('')}</div>
+  <div class="sub" style="margin-top:8px">改好名称和克数，点确认我就按新的重新估算热量。</div>
   <div class="row" style="display:flex;gap:10px;margin-top:12px">
-    <button class="btn small" onclick="saveEdit('${id}',${items.length})">保存并确认</button></div>`;
+    <button class="btn small" onclick="saveEdit('${id}',${items.length})">确认修改</button></div>`;
 }
 async function saveEdit(id,n){
   const m=diary().meals.find(x=>x.id===id);
   const items=[];
   for(let x=0;x<n;x++){
-    const old=m.items[x]||{};
-    const grams=parseFloat($('#eg-'+id+'-'+x).value)||0,kcal=parseFloat($('#ek-'+id+'-'+x).value)||0;
-    const ratio=old.kcal?kcal/old.kcal:0;
-    items.push({name:$('#en-'+id+'-'+x).value,grams,kcal,
-      protein:(old.protein||0)*ratio,carbs:(old.carbs||0)*ratio,fat:(old.fat||0)*ratio,fiber:(old.fiber||0)*ratio});
+    const name=$('#en-'+id+'-'+x).value.trim();
+    if(!name)continue;
+    items.push({name,grams:parseFloat($('#eg-'+id+'-'+x).value)||0});
   }
-  await api('/api/meals/'+id,{method:'PATCH',body:JSON.stringify({items,confirm:true})});
-  await loadState();toast('已确认，计入今天');
+  if(!items.length){toast('至少留一样食物');return}
+  /* 当前回答框立刻变正在重新估算，估算完同一框回填新热量 */
+  m.items=items.map(i=>({...i,kcal:0,protein:0,carbs:0,fat:0,fiber:0}));
+  m.totals={kcal:0,protein:0,carbs:0,fat:0,fiber:0};m.status='pending';render();
+  try{
+    await api('/api/meals/'+id,{method:'PATCH',body:JSON.stringify({reestimate:true,items})});
+  }catch(e){await loadState();toast('没改成功，再试一次');return}
+  await loadState();
 }
 function renderWeight(d){
   const t=todayStr(),ws=[...d.weights].sort((a,b)=>a.date<b.date?-1:1);
