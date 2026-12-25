@@ -1006,7 +1006,7 @@ function addOptimistic(photoUrl,text){
     text:text||'',photoUrl:photoUrl||null,status:'pending',items:[],comment:'',totals:{kcal:0,protein:0,carbs:0,fat:0,fiber:0}};
   optimisticMeals.set(clientId,m);mergeOptimistic();
   if(view!=='chat')view='chat';
-  render();
+  window.__chatForceBottom=Date.now()+2500;render();
   const v=document.getElementById('view');if(v)requestAnimationFrame(()=>{v.scrollTop=v.scrollHeight});
   return clientId;
 }
@@ -1535,6 +1535,9 @@ function homeHTML(d){
   </div></div>`;
 }
 function render(){
+  const _ov=document.getElementById('view');
+  if(_ov&&view==='chat'&&document.body.dataset.view==='chat'&&!(window.__chatForceBottom>Date.now()))
+    window.__chatScrollTop=_ov.scrollTop;
   if(typeof resetKbState==='function')resetKbState();
   document.body.dataset.view=view;
   const d=diary();if(!d){diaryKey='own';return render()}
@@ -1561,7 +1564,7 @@ function render(){
   </div></div>`:''}${bottomNavHTML()}`;
   ({chat:renderChat,trend:renderTrend,history:renderHistory,data:renderData,weight:renderWeight,settings:renderSettings,memory:renderMemory,rainy:renderRainy})[view](d);
   syncLayers();
-  requestAnimationFrame(()=>fitView(true));
+  requestAnimationFrame(()=>fitView(false));
 }
 /* 键盘位移量由 syncViewportNow 维护，fitView 据此算 #view bottom，
    键盘开/关/动画中几何一致，settle 时零跳变 */
@@ -1587,7 +1590,7 @@ function phoneBottomPx(){
 function viewBotPx(){
   const sab=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sab'))||0;
   const bar=document.querySelector('.inputbar');
-  if(bar&&view==='chat')return Math.round(phoneBottomPx()+142+sab+bar.offsetHeight+8+kbShiftNow-layoutShrinkNow);
+  if(bar&&view==='chat')return Math.round(phoneBottomPx()+142+sab+bar.offsetHeight+8);
   /* 仅设置页键盘弹起：导航已躲键盘，滚动区底边贴键盘上方 8px，
      不再预留导航高度，内容完整可见；Android 布局已缩底边即键盘顶，
      iOS 布局未缩需加上键盘高（kbShiftNow+132+sab 还原） */
@@ -1608,8 +1611,12 @@ function fitView(forceBottom){
   top=Math.round(top);if(v.style.top!==top+'px')v.style.top=top+'px';
   const bot=viewBotPx();if(v.style.bottom!==bot+'px')v.style.bottom=bot+'px';
   if(view==='chat'&&window.restoreChatAnchor&&restoreChatAnchor())return;
-  if(view==='chat'&&(forceBottom||nearBottom)&&
-     v.scrollHeight-v.scrollTop-v.clientHeight>1)v.scrollTop=v.scrollHeight;
+  if(view==='chat'&&(forceBottom||window.__chatForceBottom>Date.now())){
+    v.scrollTop=v.scrollHeight;
+    window.__chatScrollTop=v.scrollTop;return}
+  if(view==='chat'&&window.__chatScrollTop!=null&&
+     Math.abs(v.scrollTop-window.__chatScrollTop)>0.5)
+    v.scrollTop=window.__chatScrollTop;
 }
 /* keyboard-viewport:start */
 /* 键盘跟随只用 transform（合成层）：不写 :root 变量、不改 body/背景层尺寸、
@@ -1674,21 +1681,16 @@ function syncViewportNow(){
   /* 键盘动画期间逐帧同步聊天滚动区 bottom+贴底：羽化带贴输入框上方，
      内容随键盘平滑上移不被裁、不等 settle 跳回，消除点击输入框闪烁。
      背景层不 resize、其余元素只用 transform，不变。 */
-  if((view==='chat'||view==='settings')&&(typing||kbTotal>0)){
+  if(view==='settings'&&(typing||kbTotal>0)){
     const v=document.getElementById('view');
     if(v){const bot=viewBotPx();
-      if(v.style.bottom!==bot+'px')v.style.bottom=bot+'px';
-      if(kbNearBottom&&!(window.chatAnchorActive&&chatAnchorActive())&&
-         v.scrollHeight-v.scrollTop-v.clientHeight>1)
-        v.scrollTop=v.scrollHeight;}
+      if(v.style.bottom!==bot+'px')v.style.bottom=bot+'px';}
   }
   if(open&&window.scrollY)window.scrollTo(0,0);
   /* fitView 只在键盘稳定后跑一次，动画期间零强制重排 */
   clearTimeout(kbSettleTimer);
   kbSettleTimer=setTimeout(()=>{
-    const v=document.getElementById('view');
-    const nearBottom=!!(v&&view==='chat'&&v.scrollHeight-v.scrollTop-v.clientHeight<200);
-    fitView(nearBottom||kbWasOpen);
+    if(view!=='chat')fitView(false);
     if(window.restoreChatAnchor&&restoreChatAnchor())return;
     const ae2=document.activeElement;
     if(ae2&&ae2.closest&&ae2.closest('.editgrid'))ensureEditVisible(ae2);
@@ -1715,9 +1717,10 @@ document.addEventListener('focusout',e=>{
 });
 syncViewport();
 /* keyboard-viewport:end */
-function switchDiary(k){diaryKey=k;view='chat';render()}
+function switchDiary(k){diaryKey=k;view='chat';window.__chatForceBottom=Date.now()+2500;render()}
 function setView(v){
   if(v===view){render();if(v!=='chat')window.scrollTo(0,0);return}
+  if(v==='chat')window.__chatForceBottom=Date.now()+2500;
   view=v;render();
   if(v!=='chat')window.scrollTo(0,0);
 }
@@ -1837,14 +1840,16 @@ function renderChat(d){
       return ev.sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:(a.s||'')<(b.s||'')?-1:(a.s||'')>(b.s||'')?1:a.i-b.i).map(e=>e.h).join('')})()}`;
   }).join('');
   const v=$('#view');
-  const toBottom=()=>{if(view!=='chat'||!v)return;
+  const restorePos=()=>{if(view!=='chat'||!v)return;
     if(window.restoreChatAnchor&&restoreChatAnchor())return;
-    v.scrollTop=window.__keepScrollTop!=null?window.__keepScrollTop:v.scrollHeight};
-  requestAnimationFrame(toBottom);setTimeout(toBottom,120);setTimeout(toBottom,450);
-  v.querySelectorAll('img').forEach(img=>{if(!img.complete)img.addEventListener('load',()=>{
-    if(window.restoreChatAnchor&&restoreChatAnchor())return;
-    if(v.scrollHeight-v.scrollTop-v.clientHeight<320)v.scrollTop=v.scrollHeight;
-  },{once:true})});
+    if(window.__chatForceBottom>Date.now()){
+      v.scrollTop=v.scrollHeight;window.__chatScrollTop=v.scrollTop;return}
+    const keep=window.__keepScrollTop!=null?window.__keepScrollTop:window.__chatScrollTop;
+    if(keep!=null&&Math.abs(v.scrollTop-keep)>0.5)v.scrollTop=keep};
+  requestAnimationFrame(restorePos);
+  if(window.__chatForceBottom>Date.now())[120,450,900,1600].forEach(ms=>setTimeout(restorePos,ms));
+  v.querySelectorAll('img').forEach(img=>{if(!img.complete)img.addEventListener('load',restorePos,{once:true})});
+  v.onscroll=()=>{if(view==='chat')window.__chatScrollTop=v.scrollTop};
 }
 let backfillDate=sessionStorage.getItem('rainy-backfill')||'';
 function recordDate(){return backfillDate||todayStr()}
@@ -1899,7 +1904,7 @@ async function sendChatText(text){
   const clientId=crypto.randomUUID();
   const m={id:'local-'+clientId,clientId,role:'user',author:'user',kind:'chat',ref_id:clientId,content:text,
     created_at:new Date().toISOString(),_pending:true};
-  optimisticChats.set(clientId,m);mergeOptimistic();render();
+  optimisticChats.set(clientId,m);mergeOptimistic();window.__chatForceBottom=Date.now()+2500;render();
   const v=document.getElementById('view');if(v)requestAnimationFrame(()=>{v.scrollTop=v.scrollHeight});
   const inp=document.getElementById('msg');if(inp){inp.value='';draftText='';document.getElementById('sendBtn')?.classList.toggle('show',pendingPhotos.length>0)}
   await postChat(clientId);
@@ -2267,6 +2272,7 @@ function ensureEditVisible(el){
 }
 window.ensureEditVisible=ensureEditVisible;
 /* edit-kb-visible:end */
+/* chat-no-autoscroll:用户滑哪停哪，键盘自然遮挡 */
 /* chat-anchor:start 锚定正在修改的消息：重渲染/键盘收起后恢复同一屏幕位置，
    只在贴底且无锚点时跟随底部（GitHub 聊天列表 scroll anchoring 通用做法） */
 function captureChatAnchor(sel,ms){
@@ -2292,6 +2298,7 @@ window.captureChatAnchor=captureChatAnchor;
 window.chatAnchorActive=chatAnchorActive;
 window.restoreChatAnchor=restoreChatAnchor;
 document.addEventListener('touchstart',e=>{
+  if(e.target.closest&&e.target.closest('#view'))window.__chatForceBottom=0;
   /* 用户手动滚动对话区即取消锚点，不跟手指抢位置 */
   if(window.__chatAnchor&&e.target.closest&&e.target.closest('#view')&&
      !e.target.closest('.editgrid'))window.__chatAnchor=null;
@@ -2609,15 +2616,12 @@ async function pollChat(){if(chatPolling||!S||document.visibilityState!=='visibl
     const ns=await api('/api/state');const old=S;S=ns;detectCorrections(old,ns);preserveOlder(old,S);mergeOptimistic();const sig=stateSig();
     if(sig!==chatSig){chatSig=sig;const inp=document.getElementById('msg');const val=inp?inp.value:'';const foc=document.activeElement===inp;
       const v0=document.getElementById('view');
-      const anchored=!!(window.chatAnchorActive&&chatAnchorActive());
-      const nearBottom=!anchored&&(!v0||v0.scrollHeight-v0.scrollTop-v0.clientHeight<320);
       const keepTop=v0?v0.scrollTop:null;
-      if(!nearBottom&&keepTop!=null)window.__keepScrollTop=keepTop;
+      if(keepTop!=null)window.__chatScrollTop=keepTop;
       render();runCorrections();const ni=document.getElementById('msg');if(ni){if(val)ni.value=val;document.getElementById('sendBtn')?.classList.toggle('show',!!val||pendingPhotos.length>0);if(foc)ni.focus()}
       const v=document.getElementById('view');
       if(v)requestAnimationFrame(()=>{if(window.restoreChatAnchor&&restoreChatAnchor())return;
-        v.scrollTop=nearBottom?v.scrollHeight:(keepTop??v.scrollTop)});
-      if(!nearBottom)setTimeout(()=>{window.__keepScrollTop=null},700);}
+        if(keepTop!=null&&Math.abs(v.scrollTop-keepTop)>0.5)v.scrollTop=keepTop});}
   }catch(e){}finally{chatPolling=false}}
 (function pollLoop(){const waiting=optimisticChats.size>0||[...optimisticMeals.values()].some(m=>m.status==='pending');setTimeout(async()=>{await pollChat();pollLoop()},waiting?350:1000)})();
 const twSeen=new Set(JSON.parse(sessionStorage.getItem('twSeen')||'[]'));

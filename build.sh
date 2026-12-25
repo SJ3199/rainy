@@ -56,7 +56,7 @@ EOF
 
 # 同源真缓存 SW：素材 cache-first、导航秒开后台更新、视频 Range 切片；API/照片不进 SW。
 cat > dist/sw.js <<'EOF'
-const CACHE='rainy-edgeone-v34';
+const CACHE='rainy-edgeone-v35';
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil((async()=>{
   const c=await caches.open(CACHE);
   await Promise.allSettled(['/index.html','/assets/05f5dc15efc8.webp','/assets/080cd9132352.webp',
