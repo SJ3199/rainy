@@ -980,12 +980,19 @@ function beginSend(key){const now=Date.now();
   const b=document.getElementById('sendBtn');if(b){b.disabled=true;b.style.opacity=.45}
   return true}
 function endSend(){sendingNow=false;const b=document.getElementById('sendBtn');if(b){b.disabled=false;b.style.opacity=''}} // clientId -> 本地先上屏的餐（不等上传）
+function sentMsOf(x){const raw=x&&(x.createdAt||x.created_at);let t=raw?new Date(String(raw).replace(' ','T')).getTime():NaN;
+  if(isNaN(t)&&x&&x.date)t=new Date(x.date+'T'+(x.time||'00:00')+':00+08:00').getTime();
+  return isNaN(t)?0:t}
+function optimisticNow(){let latest=0;
+  if(S&&S.own){for(const m of S.own.meals||[])latest=Math.max(latest,sentMsOf(m));
+    for(const x of S.own.messages||[])latest=Math.max(latest,sentMsOf(x))}
+  return new Date(Math.max(Date.now(),latest+1)).toISOString()}
 function mergeOptimistic(){if(!S||!S.own)return;
   for(const [cid,m] of optimisticMeals){
     if(S.own.meals.some(x=>x.clientId===cid)){optimisticMeals.delete(cid);if(m.photoUrl&&m.photoUrl.startsWith('blob:'))URL.revokeObjectURL(m.photoUrl)}
     else if(!S.own.meals.some(x=>x.id===m.id))S.own.meals.push(m);
   }
-  S.own.meals.sort((a,b)=>`${a.date} ${a.time}`<`${b.date} ${b.time}`?-1:1);
+  S.own.meals.sort((a,b)=>sentMsOf(a)-sentMsOf(b));
   S.own.messages=S.own.messages||[];
   for(const [cid,m] of optimisticChats){
     if(S.own.messages.some(x=>x.ref_id===cid))optimisticChats.delete(cid);
@@ -1010,16 +1017,14 @@ function removePendingPhoto(id){
 }
 async function sendPendingPhotos(text){
   const photos=[...pendingPhotos];pendingPhotos=[];draftText='';
-  const cid=addOptimistic(photos[0].url,text);
-  const om=optimisticMeals.get(cid);
-  if(om){om.photoUrls=photos.map(p=>p.url);om._photos=photos}
-  render();
+  const cid=addOptimistic(photos[0].url,text,photos);
   await postOptimistic(cid);
 }
-function addOptimistic(photoUrl,text){
+function addOptimistic(photoUrl,text,photos){
   const clientId=crypto.randomUUID();
-  const m={id:'local-'+clientId,clientId,date:recordDate(),time:timeStr(),createdAt:new Date().toISOString(),mealType:mealTypeByHour(+shParts().hour),
-    text:text||'',photoUrl:photoUrl||null,status:'pending',items:[],comment:'',totals:{kcal:0,protein:0,carbs:0,fat:0,fiber:0}};
+  const m={id:'local-'+clientId,clientId,date:recordDate(),time:timeStr(),createdAt:optimisticNow(),mealType:mealTypeByHour(+shParts().hour),
+    text:text||'',photoUrl:photoUrl||null,photoUrls:photos&&photos.length?photos.map(p=>p.url):(photoUrl?[photoUrl]:[]),
+    _photos:photos&&photos.length?photos:null,status:'pending',items:[],comment:'',totals:{kcal:0,protein:0,carbs:0,fat:0,fiber:0}};
   optimisticMeals.set(clientId,m);mergeOptimistic();
   if(view!=='chat')view='chat';
   render();
@@ -1853,9 +1858,9 @@ function mealHTML(d,m,showReply=true,swipeReply=false,displayTime=''){
       if(expandedStacks.has(m.id))return `<div class="photogrid">${urls.map((u,i)=>`<img src="${u}" alt="食物照片" loading="lazy" decoding="async" onclick="openPhotoViewer(this.dataset.photos,${i})" data-photos="${data}">`).join('')}</div>`;
       return `<div class="photostack" onclick="expandStack('${m.id}')" role="button" aria-label="展开${urls.length}张照片">${urls.slice(0,3).map(u=>`<img src="${u}" alt="食物照片" loading="lazy" decoding="async">`).join('')}<span class="pcount">${urls.length} 张</span></div>`})()}
     ${(()=>{const mt=mergedMealText(d,m);const sup=String(m.text||'').trim();
-      const showSup=sup&&sup!==mt&&sup!=='[食物照片]';
+      const showSup=sup&&sup!=='[食物照片]';
       return (showSup?`<div style="margin-top:${m.photoUrl?8:0}px">${esc(sup)}</div>`:'')
-        +(mt?`<div style="margin-top:${m.photoUrl||showSup?4:0}px;${showSup?'opacity:.75;font-size:.92em':''}">${esc(mt)}</div>`:'')})()}
+        +(mt&&mt!==sup?`<div style="margin-top:${m.photoUrl||showSup?4:0}px;${showSup?'opacity:.75;font-size:.92em':''}">${esc(mt)}</div>`:'')})()}
     <div class="meta"><span>${displayTime||m.time}</span><span class="mealtype" ${readOnly()?'':`onclick="cycleType('${m.id}')"`}>${m.mealType}</span>
     ${m.status==='pending'&&!m.items.length?'<span>发送中…</span>':''}${m.status==='failed'?`<span style="color:#d64541;cursor:pointer;font-weight:700" onclick="retryMeal('${m.clientId}')">发送失败 · 点这里重试</span>`:''}
     ${readOnly()?'':`<span style="cursor:pointer" onclick="delPair('meal','${m.id}',this)">删除</span>`}</div>
@@ -1935,7 +1940,7 @@ function renderChat(d){
               return{t:`${lt.date} ${lt.time}`,s:x.created_at||'',i:10000+i,h:`<div class="msg me" data-pair="chat:${x.id}"${linkedMeal?` data-pair-also="meal:${linkedMeal}"`:''}${readOnly()?'':' data-swipe="1"'}><div class="bubble">${esc(x.content)}<div class="meta"><span>${lt.time}</span>${x._pending?'<span>发送中…</span>':''}${x._failed?`<span style="color:#d64541;cursor:pointer;font-weight:700" onclick="retryChat('${x.clientId}')">发送失败 · 点这里重试</span>`:''}${readOnly()?'':`<span style="cursor:pointer" onclick="delPair('chat','${x.id}',this)">删除</span>`}</div></div></div>${typing}`}}
             const fresh=Date.now()-new Date(x.created_at).getTime()<120000;
             return{t:`${lt.date} ${lt.time}`,s:x.created_at||'',i:10000+i,h:`<div class="msg them"${x.ref_id?` data-pair-reply="${/^\d{4}-\d{2}-\d{2}$/.test(x.ref_id)?'weight':'chat'}:${x.ref_id}"`:''}>${RAINY_SVG}<div class="bubble"><div class="sub">${AGENT_NAME} · AI 助手</div>${fresh?`<span class="tw" data-tw="${x.id}">${esc(x.content)}</span>`:esc(x.content)}</div></div>`}})];
-      return ev.sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:(a.s||'')<(b.s||'')?-1:(a.s||'')>(b.s||'')?1:a.i-b.i).map(e=>e.h).join('')})()}`;
+      return ev.sort((a,b)=>(sentMsOf({createdAt:a.s,date:a.t.slice(0,10),time:a.t.slice(11,16)})-sentMsOf({createdAt:b.s,date:b.t.slice(0,10),time:b.t.slice(11,16)}))||a.i-b.i).map(e=>e.h).join('')})()}`;
   }).join('');
   const v=$('#view');
   const toBottom=()=>{if(view!=='chat'||!v)return;
@@ -1999,7 +2004,7 @@ function looksLikeMealText(text){
 async function sendChatText(text){
   const clientId=crypto.randomUUID();
   const m={id:'local-'+clientId,clientId,role:'user',author:'user',kind:'chat',ref_id:clientId,content:text,
-    created_at:new Date().toISOString(),_pending:true};
+    created_at:optimisticNow(),_pending:true};
   optimisticChats.set(clientId,m);mergeOptimistic();render();
   const v=document.getElementById('view');if(v)requestAnimationFrame(()=>{v.scrollTop=v.scrollHeight});
   const inp=document.getElementById('msg');if(inp){inp.value='';draftText='';document.getElementById('sendBtn')?.classList.toggle('show',pendingPhotos.length>0)}
