@@ -847,7 +847,8 @@ body[data-view="home"] .homebg{background-image:url(/assets/e621e0a466e8.webp);b
 .tdots i{font-style:normal;animation:tblink 1.2s infinite}.tdots i:nth-child(2){animation-delay:.2s}.tdots i:nth-child(3){animation-delay:.4s}@keyframes tblink{0%,60%,100%{opacity:.2}30%{opacity:1}}
 #view{overflow-x:hidden}
 .msg[data-swipe],.foodrow[data-swipe]{touch-action:pan-y;will-change:transform}
-.msg img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
+.msg img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.msg[data-swipe] img,.photostack,.photogrid{touch-action:pan-y}
 :root{--font-scale:.8421}
 body{font-size:calc(16px*var(--font-scale,.8421))}
 .bubble{padding:calc(16px*var(--font-scale,.8421)) calc(20px*var(--font-scale,.8421))}
@@ -1871,9 +1872,9 @@ function mealHTML(d,m,showReply=true,swipeReply=false,displayTime=''){
     ${(()=>{const urls=(m.photoUrls&&m.photoUrls.length?m.photoUrls:(m.photoUrl?[m.photoUrl]:[])).map(apiUrl);
       if(!urls.length)return '';
       const data=esc(JSON.stringify(urls));
-      if(urls.length===1)return `<img src="${urls[0]}" alt="食物照片" loading="lazy" decoding="async" onclick="openPhotoViewer(this.dataset.photos,0)" data-photos="${data}">`;
-      if(expandedStacks.has(m.id))return `<div class="photogrid">${urls.map((u,i)=>`<img src="${u}" alt="食物照片" loading="lazy" decoding="async" onclick="openPhotoViewer(this.dataset.photos,${i})" data-photos="${data}">`).join('')}</div>`;
-      return `<div class="photostack" onclick="expandStack('${m.id}')" role="button" aria-label="展开${urls.length}张照片">${urls.slice(0,3).map(u=>`<img src="${u}" alt="食物照片" loading="lazy" decoding="async">`).join('')}<span class="pcount">${urls.length} 张</span></div>`})()}
+      if(urls.length===1)return `<img src="${urls[0]}" alt="食物照片" loading="lazy" decoding="async" draggable="false" onclick="openPhotoViewer(this.dataset.photos,0)" data-photos="${data}">`;
+      if(expandedStacks.has(m.id))return `<div class="photogrid">${urls.map((u,i)=>`<img src="${u}" alt="食物照片" loading="lazy" decoding="async" draggable="false" onclick="openPhotoViewer(this.dataset.photos,${i})" data-photos="${data}">`).join('')}</div>`;
+      return `<div class="photostack" onclick="expandStack('${m.id}')" role="button" aria-label="展开${urls.length}张照片">${urls.slice(0,3).map(u=>`<img src="${u}" alt="食物照片" loading="lazy" decoding="async" draggable="false">`).join('')}<span class="pcount">${urls.length} 张</span></div>`})()}
     ${(()=>{const mt=mergedMealText(d,m);const sup=String(m.text||'').trim();
       const showSup=sup&&sup!=='[食物照片]';
       return (showSup?`<div style="margin-top:${m.photoUrl?8:0}px">${esc(sup)}</div>`:'')
@@ -2199,7 +2200,9 @@ async function delMeal(id){delPair('meal',id,null)}
     if(e.button&&e.button!==0)return;
     const row=e.target.closest&&e.target.closest('[data-swipe]');
     if(!row||row.dataset.deleting||readOnly())return;
-    if(e.target.closest('button,input,textarea,select,a,[onclick]'))return;
+    if(e.target.closest('button,input,textarea,select,a'))return;
+    const oc=e.target.closest('[onclick]');
+    if(oc&&!oc.matches('img,.photostack')&&!e.target.closest('.photostack,.photogrid'))return;
     sw={row,id:e.pointerId,x0:e.clientX,y0:e.clientY,dx:0,lx:e.clientX,lt:performance.now(),vel:0,active:false,
         replies:pairReplyRows(row)};
   },{passive:true});
