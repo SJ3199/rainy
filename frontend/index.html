@@ -2191,13 +2191,37 @@ async function animatePairDelete(row,type,id){
     setTimeout(()=>{window.__keepScrollTop=null},700);
   }
 }
+function restoreSwipeRows(row,replies){
+  [row,...(replies||[])].forEach(el=>{if(!el)return;
+    el.style.transition='transform .24s cubic-bezier(.2,1.4,.4,1),opacity .2s ease';
+    el.style.transform='';el.style.opacity='';
+    setTimeout(()=>{el.style.transition=''},260)});
+}
+function askPairDelete(row,type,id,replies){
+  if(!row||row.dataset.deleting)return;
+  window.__pendingPairDelete={row,type,id,replies:replies||pairReplyRows(row)};
+  openSheet(`<h2 style="text-align:center">是否确认删除这条对话？</h2>
+  <div style="height:16px"></div>
+  <div style="display:flex;gap:12px">
+    <button class="btn" style="flex:1" onclick="cancelPairDelete()">取消</button>
+    <button class="btn" style="flex:1;background:linear-gradient(180deg,#ffa087,#ff7a59);box-shadow:0 5px 0 #d6532f,0 10px 18px rgba(214,83,47,.3),inset 0 3px 0 rgba(255,255,255,.55)" onclick="confirmPairDelete()">删除</button>
+  </div>`);
+}
+function cancelPairDelete(){
+  const p=window.__pendingPairDelete;window.__pendingPairDelete=null;
+  closeSheet();if(p)restoreSwipeRows(p.row,p.replies);
+}
+function confirmPairDelete(){
+  const p=window.__pendingPairDelete;window.__pendingPairDelete=null;
+  closeSheet();if(p)animatePairDelete(p.row,p.type,p.id);
+}
 function delPair(type,id,el){
   const row=el?el.closest('[data-pair]'):document.querySelector('[data-pair="'+type+':'+id+'"]');
-  animatePairDelete(row,type,id);
+  askPairDelete(row,type,id);
 }
 async function delMeal(id){delPair('meal',id,null)}
 /* 横划删除：整条横条区域向右划，80px 触发（快速轻扫 32px+速度也可），没到弹回；
-   Rainy 回复镜像向左跟随，松手成对滑出。Rainy 行没有 data-swipe，不能单独删。 */
+   Rainy 回复镜像向左跟随，松手先弹「是否确认删除这条对话？」，确认后成对滑出，取消弹回。Rainy 行没有 data-swipe，不能单独删。 */
 (function(){
   let sw=null;
   document.addEventListener('pointerdown',e=>{
@@ -2237,7 +2261,7 @@ async function delMeal(id){delPair('meal',id,null)}
     window.__swipeJustEnded=Date.now();
     if(cur.dx>=80||(cur.dx>=32&&cur.vel>0.5)){
       const [type,...rest]=cur.row.dataset.pair.split(':');
-      animatePairDelete(cur.row,type,rest.join(':'));
+      askPairDelete(cur.row,type,rest.join(':'),cur.replies);
     }else{
       [cur.row,...cur.replies].forEach(el=>{
         el.style.transition='transform .24s cubic-bezier(.2,1.4,.4,1),opacity .2s ease';
@@ -2605,7 +2629,7 @@ function renderData(d){
   }).join('');
 }
 function openSheet(html){$('#sheet').innerHTML=html;$('#modal').classList.add('open')}
-function closeSheet(){$('#modal').classList.remove('open');document.getElementById('navWeight')?.classList.remove('on');document.querySelectorAll('.bottomnav .topbtn[data-was-on]').forEach(e=>{e.classList.add('on');delete e.dataset.wasOn})}
+function closeSheet(){if(window.__pendingPairDelete){const p=window.__pendingPairDelete;window.__pendingPairDelete=null;restoreSwipeRows(p.row,p.replies)}$('#modal').classList.remove('open');document.getElementById('navWeight')?.classList.remove('on');document.querySelectorAll('.bottomnav .topbtn[data-was-on]').forEach(e=>{e.classList.add('on');delete e.dataset.wasOn})}
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeSheet()});
 async function saveNickname(){try{await api('/api/nickname',{method:'PATCH',body:JSON.stringify({nickname:$('#s-nick').value})});toast('昵称改好啦');await loadState()}catch(e){toast(e.message)}}
 async function savePassword(){const v=$('#s-pass').value;if(v.length<4||v.length>20){toast('密码 4–20 位');return}try{await api('/api/password',{method:'PATCH',body:JSON.stringify({pin:v})});$('#s-pass').value='';toast('密码改好啦')}catch(e){toast(e.message)}}
