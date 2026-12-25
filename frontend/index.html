@@ -1477,6 +1477,8 @@ function syncViewportNow(){
     const v=document.getElementById('view');
     const nearBottom=!!(v&&view==='chat'&&v.scrollHeight-v.scrollTop-v.clientHeight<200);
     fitView(nearBottom||kbWasOpen);
+    const ae2=document.activeElement;
+    if(ae2&&ae2.closest&&ae2.closest('.editgrid'))ensureEditVisible(ae2);
   },160);
 }
 let vvRaf=0;
@@ -1485,6 +1487,9 @@ if(window.visualViewport)visualViewport.addEventListener('resize',syncViewport);
 window.addEventListener('resize',syncViewport);
 document.addEventListener('focusin',e=>{
   if(/INPUT|TEXTAREA/.test(e.target.tagName))syncViewport();
+  if(e.target.closest&&e.target.closest('.editgrid')){
+    [120,320,560].forEach(ms=>setTimeout(()=>ensureEditVisible(e.target),ms));
+  }
 });
 document.addEventListener('focusout',()=>syncViewport());
 syncViewport();
@@ -2000,6 +2005,16 @@ async function confirmMeal(id){
   await api('/api/meals/'+id,{method:'PATCH',body:JSON.stringify({confirm:true})});
   await loadState();toast('已确认，计入今天');
 }
+/* edit-kb-visible:start 修改框聚焦时滚到键盘上方（含确认按钮） */
+function ensureEditVisible(el){
+  const v=document.getElementById('view');if(!v||!el)return;
+  const vr=v.getBoundingClientRect(),r=el.getBoundingClientRect();
+  const need=72; /* 输入框下方留确认按钮高度 */
+  if(r.bottom+need>vr.bottom)v.scrollTop+=r.bottom+need-vr.bottom;
+  else if(r.top<vr.top+8)v.scrollTop-=vr.top+8-r.top;
+}
+window.ensureEditVisible=ensureEditVisible;
+/* edit-kb-visible:end */
 function editMeal(id){
   const m=diary().meals.find(x=>x.id===id);
   const items=m.items.length?m.items:[{name:m.text||'这一餐',grams:'',kcal:'',protein:'',carbs:'',fat:''}];
@@ -2009,6 +2024,7 @@ function editMeal(id){
   <div class="sub" style="margin-top:8px">改好名称和克数，点确认我就按新的重新估算热量。</div>
   <div class="row" style="display:flex;gap:10px;margin-top:12px">
     <button class="btn small" onclick="saveEdit('${id}',${items.length})">确认修改</button></div>`;
+  const box=$('#edit-'+id);requestAnimationFrame(()=>ensureEditVisible(box.querySelector('input')||box));
 }
 async function saveEdit(id,n){
   const m=diary().meals.find(x=>x.id===id);
