@@ -108,12 +108,8 @@ header .title{font-size:calc(25px*(.55 + .45*var(--font-scale,.8421)));font-weig
 #photoViewer .pv-card{flex:none;width:min(76vw,340px);aspect-ratio:3/4;border-radius:26px;overflow:hidden;background:#fffdf6;box-shadow:0 18px 44px rgba(0,20,40,.45),inset 0 0 0 3px rgba(255,255,255,.9);display:flex;align-items:center;justify-content:center}
 #photoViewer .pv-card img{width:100%;height:100%;object-fit:contain;display:block;user-select:none;-webkit-user-drag:none;transform-origin:center;will-change:transform}
 #photoViewer .pv-count{position:absolute;top:calc(env(safe-area-inset-top,0px) + 16px);left:0;right:0;text-align:center;color:#fff;font-weight:800;font-size:14px;pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.5)}
-/* 滑动提示：LottieFiles Swipe Gesture Hint 白圆环轨迹(透明SVG)，小尺寸循环3次渐隐 */
-#photoViewer .pv-hint{position:absolute;left:50%;top:calc(46% + min(50.7vw,227px) + 18px);width:77px;height:44px;transform:translateX(-50%);pointer-events:none;opacity:0}
-#photoViewer .pv-hint.play{animation:pvHintFade 3.3s ease forwards}
-#photoViewer .pv-hint .ring{transform-origin:60px 34px;animation:pvRing .9s ease-in-out 3}
-@keyframes pvRing{0%{transform:translateX(26px) scaleX(.72)}35%{transform:translateX(0) scaleX(1.55)}70%{transform:translateX(-26px) scaleX(.8)}100%{transform:translateX(26px) scaleX(.72)}}
-@keyframes pvHintFade{0%,78%{opacity:1}100%{opacity:0}}
+/* 滑动提示：LottieFiles Swipe Gesture Hint 原JSON双向播放，小尺寸3趟渐隐 */
+#photoViewer .pv-hint{position:absolute;left:50%;top:calc(46% + min(50.7vw,227px) + 14px);width:77px;height:39px;transform:translateX(-50%);pointer-events:none;opacity:0}
 .meta{font-size:calc(12px*var(--font-scale,.8421));opacity:.85;margin-top:7px;display:flex;gap:9px;align-items:center}
 .mealtype{cursor:pointer;text-decoration:underline dotted}
 .analysis{width:86%}
@@ -1858,11 +1854,51 @@ function isMergedSupplement(d,x){
 
 /* 卡片弹窗看图：3:4圆角卡+左右露边；单点关闭、双击框内放大(框不动)后拖动看细节、
    未放大时左右跟手滑切卡(与放大拖动分工不重叠)；可滑到对话里上下其他照片。
-   滑动提示为 LottieFiles Swipe Gesture Hint 白圆环轨迹的透明SVG复刻(Simple License)。 */
+   滑动提示为下载的 LottieFiles Swipe Gesture Hint 原JSON双向播放(Simple License)。 */
 const expandedStacks=new Set();
 function expandStack(id){expandedStacks.add(id);render()}
 let pv={urls:[],i:0,scale:1,tx:0,ty:0,dragX:0};
-const PV_HINT_SVG='<svg class="pv-hint" viewBox="0 0 120 68" fill="none" aria-hidden="true"><ellipse class="ring" cx="60" cy="34" rx="17" ry="17" stroke="#fff" stroke-width="7"/></svg>';
+/* 原动画 JSON 原样内嵌(下载自 LottieFiles, Simple License)，关键帧驱动渲染 */
+const PV_LOTTIE={"v":"5.9.6","fr":30,"ip":0,"op":59,"w":128,"h":128,"nm":"Swipe","ddd":0,"assets":[],"layers":[{"ddd":0,"ind":1,"ty":4,"nm":"Swipe","sr":1,"ks":{"o":{"a":0,"k":100,"ix":11},"r":{"a":0,"k":-90,"ix":10},"p":{"a":0,"k":[64,64,0],"ix":2,"l":2},"a":{"a":0,"k":[0,0,0],"ix":1,"l":2},"s":{"a":0,"k":[100,100,100],"ix":6,"l":2}},"ao":0,"shapes":[{"ty":"gr","it":[{"ty":"rc","d":1,"s":{"a":0,"k":[0.214,0.527],"ix":2},"p":{"a":0,"k":[0,0],"ix":3},"r":{"a":0,"k":0,"ix":4},"nm":"Rectangle Path 1","mn":"ADBE Vector Shape - Rect","hd":false},{"ty":"st","c":{"a":0,"k":[1,1,1,1],"ix":3},"o":{"a":0,"k":100,"ix":4},"w":{"a":0,"k":2.286,"ix":5},"lc":1,"lj":1,"ml":4,"bm":0,"nm":"Stroke 1","mn":"ADBE Vector Graphic - Stroke","hd":false},{"ty":"fl","c":{"a":0,"k":[1,0,0,1],"ix":4},"o":{"a":0,"k":100,"ix":5},"r":1,"bm":0,"nm":"Fill 1","mn":"ADBE Vector Graphic - Fill","hd":false},{"ty":"tr","p":{"a":0,"k":[-219.893,100.263],"ix":2},"a":{"a":0,"k":[0,0],"ix":1},"s":{"a":0,"k":[100,100],"ix":3},"r":{"a":0,"k":0,"ix":6},"o":{"a":0,"k":100,"ix":7},"sk":{"a":0,"k":0,"ix":4},"sa":{"a":0,"k":0,"ix":5},"nm":"Transform"}],"nm":"Rectangle 1","np":3,"cix":2,"bm":0,"ix":1,"mn":"ADBE Vector Group","hd":false},{"ty":"rc","d":1,"s":{"a":1,"k":[{"i":{"x":[0.833,0.833],"y":[0.833,0.833]},"o":{"x":[0.167,0.167],"y":[0.167,0.167]},"t":0,"s":[48,48]},{"i":{"x":[0.833,0.833],"y":[0.833,0.833]},"o":{"x":[0.167,0.167],"y":[0.167,0.167]},"t":5,"s":[24,24]},{"i":{"x":[0.833,0.833],"y":[0.833,0.833]},"o":{"x":[0.167,0.167],"y":[0.167,0.167]},"t":10,"s":[24,83]},{"i":{"x":[0.833,0.833],"y":[0.833,0.833]},"o":{"x":[0.167,0.167],"y":[0.167,0.167]},"t":15,"s":[32,32]},{"t":21,"s":[56,56]}],"ix":2},"p":{"a":1,"k":[{"i":{"x":0.833,"y":0.833},"o":{"x":0.167,"y":0.167},"t":5,"s":[0,40],"to":[0,-12.167],"ti":[0,12.167]},{"t":15,"s":[0,-33]}],"ix":3},"r":{"a":0,"k":100,"ix":4},"nm":"Rectangle Path 1","mn":"ADBE Vector Shape - Rect","hd":false},{"ty":"rd","nm":"Round Corners 1","r":{"a":0,"k":10,"ix":1},"ix":3,"mn":"ADBE Vector Filter - RC","hd":false},{"ty":"st","c":{"a":0,"k":[1,1,1,1],"ix":3},"o":{"a":0,"k":100,"ix":4},"w":{"a":1,"k":[{"i":{"x":[0.833],"y":[0.833]},"o":{"x":[0.167],"y":[0.167]},"t":0,"s":[0]},{"i":{"x":[0.833],"y":[0.833]},"o":{"x":[0.167],"y":[0.167]},"t":5,"s":[4]},{"i":{"x":[0.833],"y":[0.833]},"o":{"x":[0.167],"y":[0.167]},"t":15,"s":[4]},{"t":21,"s":[0]}],"ix":5},"lc":1,"lj":1,"ml":4,"bm":0,"nm":"Stroke 1","mn":"ADBE Vector Graphic - Stroke","hd":false}],"ip":0,"op":900,"st":0,"ct":1,"bm":0}],"markers":[]};
+const PV_HINT_SVG='<svg class="pv-hint" viewBox="0 32 128 64" fill="none" aria-hidden="true"><g transform="translate(64 64) rotate(-90)"><rect class="pv-ring" fill="none" stroke="#fff"/></g></svg>';
+let pvHintToken=0;
+function pvKf(k,frame){ /* Lottie 关键帧插值(贝塞尔缓动) */
+  if(frame<=k[0].t)return k[0].s;
+  for(let i=0;i<k.length-1;i++){const a=k[i],b=k[i+1];
+    if(frame<=b.t){let u=(frame-a.t)/((b.t-a.t)||1);
+      const o=a.o||{},inn=b.i||{};
+      const x1=Array.isArray(o.x)?o.x[0]:o.x,y1=Array.isArray(o.y)?o.y[0]:o.y;
+      const x2=Array.isArray(inn.x)?inn.x[0]:inn.x,y2=Array.isArray(inn.y)?inn.y[0]:inn.y;
+      if(x1!=null&&x2!=null){let lo=0,hi=1,t=u;
+        for(let n=0;n<12;n++){const cx=3*(1-t)*(1-t)*t*x1+3*(1-t)*t*t*x2+t*t*t;
+          if(cx<u)lo=t;else hi=t;t=(lo+hi)/2}
+        u=3*(1-t)*(1-t)*t*y1+3*(1-t)*t*t*y2+t*t*t}
+      return a.s.map((v,d)=>v+(b.s[d]-v)*u)}}
+  return k[k.length-1].s}
+function pvHintPlay(el){
+  const hint=el.querySelector('.pv-hint'),rect=el.querySelector('.pv-ring');
+  const shapes=PV_LOTTIE.layers[0].shapes;
+  const rc=shapes.find(s=>s.ty==='rc'),st=shapes.find(s=>s.ty==='st');
+  const endF=21,passMs=endF/PV_LOTTIE.fr*1000,passes=3,fadeMs=450;
+  const token=++pvHintToken,t0=performance.now();
+  hint.style.display=pv.urls.length>1?'block':'none';
+  if(pv.urls.length<2)return;
+  const tick=now=>{if(token!==pvHintToken)return;
+    const el2=now-t0,pass=Math.floor(el2/passMs);
+    if(pass>=passes){const f=1-(el2-passes*passMs)/fadeMs;
+      hint.style.opacity=Math.max(0,f);
+      if(f>0)requestAnimationFrame(tick);return}
+    hint.style.opacity=1;
+    let u=(el2-pass*passMs)/passMs;
+    if(pass%2===1)u=1-u; /* 双向: 正趟右->左, 反趟左->右 */
+    const frame=u*endF;
+    const size=pvKf(rc.s.k,frame),pos=pvKf(rc.p.k,frame),w=pvKf(st.w.k,frame)[0];
+    rect.setAttribute('x',pos[0]-size[0]/2);rect.setAttribute('y',pos[1]-size[1]/2);
+    rect.setAttribute('width',size[0]);rect.setAttribute('height',size[1]);
+    rect.setAttribute('rx',Math.min(100,size[0]/2,size[1]/2));
+    rect.setAttribute('stroke-width',w);
+    requestAnimationFrame(tick)};
+  requestAnimationFrame(tick)}
 function pvEl(){let el=document.getElementById('photoViewer');
   if(!el){el=document.createElement('div');el.id='photoViewer';
     el.innerHTML='<div class="pv-track"></div><div class="pv-count"></div>'+PV_HINT_SVG;
@@ -1891,11 +1927,8 @@ function openPhotoViewer(json,i){
   const el=pvEl(),track=el.querySelector('.pv-track');
   track.innerHTML=pv.urls.map(u=>`<div class="pv-card"><img src="${u}" alt="照片" draggable="false"></div>`).join('');
   el.classList.add('open');pvApply(false);
-  const hint=el.querySelector('.pv-hint');
-  hint.style.display=pv.urls.length>1?'block':'none';
-  hint.classList.remove('play');void hint.getBoundingClientRect();
-  if(pv.urls.length>1)hint.classList.add('play')}
-function closePhotoViewer(){pvEl().classList.remove('open')}
+  pvHintPlay(el)}
+function closePhotoViewer(){pvHintToken++;pvEl().classList.remove('open')}
 function pvClampPan(){
   const w=pvCardW(),h=w*4/3,mx=w*(pv.scale-1)/2,my=h*(pv.scale-1)/2;
   pv.tx=Math.max(-mx,Math.min(mx,pv.tx));pv.ty=Math.max(-my,Math.min(my,pv.ty))}
