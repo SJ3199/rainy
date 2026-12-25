@@ -963,7 +963,7 @@ function mergeOptimistic(){if(!S||!S.own)return;
 }
 function addOptimistic(photoUrl,text){
   const clientId=crypto.randomUUID();
-  const m={id:'local-'+clientId,clientId,date:recordDate(),time:timeStr(),mealType:mealTypeByHour(+shParts().hour),
+  const m={id:'local-'+clientId,clientId,date:recordDate(),time:timeStr(),createdAt:new Date().toISOString(),mealType:mealTypeByHour(+shParts().hour),
     text:text||'',photoUrl:photoUrl||null,status:'pending',items:[],comment:'',totals:{kcal:0,protein:0,carbs:0,fat:0,fiber:0}};
   optimisticMeals.set(clientId,m);mergeOptimistic();
   if(view!=='chat')view='chat';
@@ -973,7 +973,7 @@ function addOptimistic(photoUrl,text){
 }
 function dropOptimistic(clientId){const m=optimisticMeals.get(clientId);optimisticMeals.delete(clientId);
   if(m&&S&&S.own)S.own.meals=S.own.meals.filter(x=>x.id!==m.id);render()}
-function persistFailed(){try{const arr=[...optimisticMeals.values()].filter(m=>m.status==='failed'&&!m.photoUrl).map(m=>({clientId:m.clientId,date:m.date,time:m.time,mealType:m.mealType,text:m.text}));localStorage.setItem('rainy-failed',JSON.stringify(arr))}catch(e){}}
+function persistFailed(){try{const arr=[...optimisticMeals.values()].filter(m=>m.status==='failed'&&!m.photoUrl).map(m=>({clientId:m.clientId,date:m.date,time:m.time,createdAt:m.createdAt,mealType:m.mealType,text:m.text}));localStorage.setItem('rainy-failed',JSON.stringify(arr))}catch(e){}}
 function restoreFailed(){try{for(const f of JSON.parse(localStorage.getItem('rainy-failed')||'[]')){if(optimisticMeals.has(f.clientId))continue;optimisticMeals.set(f.clientId,{id:'local-'+f.clientId,...f,photoUrl:null,status:'failed',items:[],comment:'',totals:{kcal:0,protein:0,carbs:0,fat:0,fiber:0}})}}catch(e){}}
 function markFailed(clientId){const m=optimisticMeals.get(clientId);if(!m)return;m.status='failed';m._sending=false;mergeOptimistic();persistFailed();render();toast('没发出去，点消息重试')}
 async function postOptimistic(clientId){const m=optimisticMeals.get(clientId);if(!m||m._sending)return;m._sending=true;m.status='pending';render();
@@ -1492,12 +1492,12 @@ function weightReply(d,w){
   if(target&&w.kg<=target)s+='已经到目标啦！';
   return s;
 }
-function mealHTML(d,m,showReply=true,swipeReply=false){
+function mealHTML(d,m,showReply=true,swipeReply=false,displayTime=''){
   const types=['早餐','午餐','加餐','晚餐','夜宵'];
   let h=m.source==='chat'?'':`<div class="msg me" data-pair="meal:${m.id}"${readOnly()?'':' data-swipe="1"'}><div class="bubble">
     ${m.photoUrl?`<img src="${apiUrl(m.photoUrl)}" alt="食物照片" loading="lazy" decoding="async">`:''}
     ${m.text?`<div style="margin-top:${m.photoUrl?8:0}px">${esc(m.text)}</div>`:''}
-    <div class="meta"><span>${m.time}</span><span class="mealtype" ${readOnly()?'':`onclick="cycleType('${m.id}')"`}>${m.mealType}</span>
+    <div class="meta"><span>${displayTime||m.time}</span><span class="mealtype" ${readOnly()?'':`onclick="cycleType('${m.id}')"`}>${m.mealType}</span>
     ${m.status==='pending'&&!m.items.length?'<span>发送中…</span>':''}${m.status==='failed'?`<span style="color:#d64541;cursor:pointer;font-weight:700" onclick="retryMeal('${m.clientId}')">发送失败 · 点这里重试</span>`:''}
     ${readOnly()?'':`<span style="cursor:pointer" onclick="delPair('meal','${m.id}',this)">删除</span>`}</div>
   </div></div>`;
@@ -1532,34 +1532,43 @@ function shDateTime(ts){
 }
 function msgDate(x){return x.recordDate||shDateTime(x.created_at).date}
 function msgTime(x){return x.recordTime||shDateTime(x.created_at).time}
+/* 双时间线：msgDate/msgTime=记录日期（日历用）；sentDT=发送日期时间（正常对话框用） */
+function sentDT(x){return shDateTime(x.created_at||x.createdAt)}
+function mealSentDT(m){return m.createdAt?shDateTime(m.createdAt):{date:m.date,time:m.time||'00:00'}}
+function weightSentDT(w){return w.created_at?shDateTime(w.created_at):{date:w.date,time:'08:00'}}
+function weightExplicit(d,w){return (d.messages||[]).some(x=>x.role==='user'&&x.kind==='chat'&&msgDate(x)===w.date&&(x.content.includes(String(w.kg))||x.content.includes(w.kg.toFixed(1))))}
+function weightPairHTML(d,w){
+  const label=w.date===todayStr()?'今早':w.date===yesterdayStr()?'昨天早上':w.date;
+  const reply=`<div class="msg them" data-pair-reply="weight:${w.date}">${RAINY_SVG}<div class="bubble">${weightReply(d,w)}</div></div>`;
+  if(weightExplicit(d,w))return reply;
+  return `<div class="msg me" data-pair="weight:${w.date}"${readOnly()?'':' data-swipe="1"'}><div class="bubble">${label} ${w.kg.toFixed(1)}kg${readOnly()?'':`<div class="meta"><span style="cursor:pointer" onclick="delPair('weight','${w.date}',this)">删除</span></div>`}</div></div>`+reply;
+}
 function renderChat(d){
   const from=chatFromByKey[diaryKey]||d.windowFrom||addDaysStr(todayStr(),-6);
   chatFromByKey[diaryKey]=from;
   const hasOlder=chatHasOlderByKey[diaryKey]!==undefined?chatHasOlderByKey[diaryKey]:!!d.hasOlder;
   const pullHtml=hasOlder?`<div class="pull-load" id="pullLoad"><span class="pull-spin"></span><span class="pull-text">下拉加载上一周</span></div>`
     :(d.windowFrom&&from<d.windowFrom?`<div class="pull-load" id="pullLoad"><span class="pull-text">已经是最早的记录啦</span></div>`:'');
-  const dates=[...new Set([...d.meals.map(m=>m.date),...d.weights.filter(w=>w.source==='chat').map(w=>w.date),...(d.messages||[]).filter(x=>x.kind==='text'||x.kind==='chat').map(x=>msgDate(x))])].filter(x=>x>=from).sort();
+  const dates=[...new Set([...d.meals.map(m=>mealSentDT(m).date),...d.weights.filter(w=>w.source==='chat').map(w=>weightSentDT(w).date),...(d.messages||[]).filter(x=>x.kind==='text'||x.kind==='chat').map(x=>sentDT(x).date)])].filter(x=>x>=from).sort();
   if(!dates.length){$('#view').innerHTML=pullHtml+`<div class="emptycard"><b>还没有记录</b><p>拍一张吃的发给我，或者发一句今早的体重，我就开始陪你记啦。</p></div>`;return}
   $('#view').innerHTML=pullHtml+dates.map(date=>{
-    const w=d.weights.find(x=>x.date===date&&x.source==='chat');
     const label=date===todayStr()?'今天':date===yesterdayStr()?'昨天':date;
     return `<div class="daylabel">${label}</div>
-    ${w?`<div class="msg me" data-pair="weight:${date}"${readOnly()?'':' data-swipe="1"'}><div class="bubble">${date===todayStr()?'今早':date===yesterdayStr()?'昨天早上':date} ${w.kg.toFixed(1)}kg${readOnly()?'':`<div class="meta"><span style="cursor:pointer" onclick="delPair('weight','${date}',this)">删除</span></div>`}</div></div>
-          <div class="msg them" data-pair-reply="weight:${date}">${RAINY_SVG}<div class="bubble">${weightReply(d,w)}</div></div>`:''}
-    ${(()=>{const ms=dayMeals(d,date);const lastPending=[...ms].reverse().find(x=>x.status==='pending');
-      /* 严格按记录时间旧上新下：餐用 date+time，消息转上海时间；
-         同分钟以原始顺序为序，typing/分析回复在 mealHTML 内紧跟该餐 */
-      const ev=[...ms.map((m,i)=>({t:`${m.date} ${m.time||'00:00'}`,i,h:mealHTML(d,m,m.status!=='pending'||(m.items&&m.items.length)||m===lastPending)})),
-        ...(d.messages||[]).filter(x=>((x.role==='user'&&x.kind==='chat')||((x.author==='agent'||x.author==='rainy')&&x.kind==='text'&&x.content&&!/^\d{4}-\d{2}-\d{2}$/.test(x.ref_id||'')))&&msgDate(x)===date)
-          .map((x,i)=>{const lt={date:msgDate(x),time:msgTime(x)};
+    ${(()=>{const ms=d.meals.filter(m=>mealSentDT(m).date===date);const lastPending=[...ms].reverse().find(x=>x.status==='pending');
+      /* 正常对话框严格按发送时间旧上新下（补录昨天的也留在今天发送顺序里）；
+         记录日期只决定日历归纳。typing/分析回复紧跟该餐 */
+      const ev=[...ms.map((m,i)=>{const st=mealSentDT(m);return{t:`${st.date} ${st.time}`,s:m.createdAt||'',i,h:mealHTML(d,m,m.status!=='pending'||(m.items&&m.items.length)||m===lastPending,false,st.time)}}),
+        ...d.weights.filter(w=>w.source==='chat'&&weightSentDT(w).date===date).map((w,i)=>{const st=weightSentDT(w);return{t:`${st.date} ${st.time}`,s:w.created_at||'',i:5000+i,h:weightPairHTML(d,w)}}),
+        ...(d.messages||[]).filter(x=>((x.role==='user'&&x.kind==='chat')||((x.author==='agent'||x.author==='rainy')&&x.kind==='text'&&x.content&&!/^\d{4}-\d{2}-\d{2}$/.test(x.ref_id||'')))&&sentDT(x).date===date)
+          .map((x,i)=>{const lt=sentDT(x);
             if(x.role==='user'){const answered=(d.messages||[]).some(a=>a.role==='agent'&&a.ref_id===x.id);
               const fresh=Date.now()-new Date(x.created_at).getTime()<180000;
               const typing=!answered&&(x._pending||fresh)&&!readOnly()?`<div class="msg them" data-pair-reply="chat:${x.id}">${RAINY_SVG}<div class="bubble"><span class="typing">正在输入中<span class="tdots"><i>.</i><i>.</i><i>.</i></span></span></div></div>`:'';
-              const linkedMeal=((d.messages||[]).find(a=>a.kind==='meal-chat'&&a.content===x.id)||{}).ref_id||(d.meals.find(mm=>mm.source==='chat'&&mm.text===x.content&&mm.date===date)||{}).id;
+              const linkedMeal=((d.messages||[]).find(a=>a.kind==='meal-chat'&&a.content===x.id)||{}).ref_id||(d.meals.find(mm=>mm.source==='chat'&&mm.text===x.content)||{}).id;
               return{t:`${lt.date} ${lt.time}`,i:10000+i,h:`<div class="msg me" data-pair="chat:${x.id}"${linkedMeal?` data-pair-also="meal:${linkedMeal}"`:''}${readOnly()?'':' data-swipe="1"'}><div class="bubble">${esc(x.content)}<div class="meta"><span>${lt.time}</span>${x._pending?'<span>发送中…</span>':''}${x._failed?`<span style="color:#d64541;cursor:pointer;font-weight:700" onclick="retryChat('${x.clientId}')">发送失败 · 点这里重试</span>`:''}${readOnly()?'':`<span style="cursor:pointer" onclick="delPair('chat','${x.id}',this)">删除</span>`}</div></div></div>${typing}`}}
             const fresh=Date.now()-new Date(x.created_at).getTime()<120000;
             return{t:`${lt.date} ${lt.time}`,i:10000+i,h:`<div class="msg them"${x.ref_id?` data-pair-reply="${/^\d{4}-\d{2}-\d{2}$/.test(x.ref_id)?'weight':'chat'}:${x.ref_id}"`:''}>${RAINY_SVG}<div class="bubble"><div class="sub">${AGENT_NAME} · AI 助手</div>${fresh?`<span class="tw" data-tw="${x.id}">${esc(x.content)}</span>`:esc(x.content)}</div></div>`}})];
-      return ev.sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:a.i-b.i).map(e=>e.h).join('')})()}`;
+      return ev.sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:(a.s||'')<(b.s||'')?-1:(a.s||'')>(b.s||'')?1:a.i-b.i).map(e=>e.h).join('')})()}`;
   }).join('');
   const v=$('#view');
   const toBottom=()=>{if(view==='chat'&&v)v.scrollTop=window.__keepScrollTop!=null?window.__keepScrollTop:v.scrollHeight};
@@ -2029,6 +2038,7 @@ function renderHistory(d){
     <div class="daylabel">${calDay}${w?' · '+w.kg.toFixed(1)+'kg':''}</div>
     ${calLoadingDay===calDay?'<div class="pull-load loading"><span class="pull-spin"></span><span class="pull-text">正在加载这一天…</span></div>':''}
     ${(()=>{const ev=[...dayMeals(d,calDay).map((m,i)=>({t:m.time||'00:00',i,h:mealHTML(d,m,true,true)})),
+      ...d.weights.filter(w=>w.source==='chat'&&w.date===calDay).map((w,i)=>({t:'08:00',i:5000+i,h:weightPairHTML(d,w)})),
       ...(d.messages||[]).filter(x=>((x.role==='user'&&x.kind==='chat')||((x.author==='agent'||x.author==='rainy')&&x.kind==='text'&&x.content&&!/^\d{4}-\d{2}-\d{2}$/.test(x.ref_id||'')))&&msgDate(x)===calDay)
         .map((x,i)=>{const lt={date:msgDate(x),time:msgTime(x)};
           if(x.role==='user'){const linkedMeal=((d.messages||[]).find(a=>a.kind==='meal-chat'&&a.content===x.id)||{}).ref_id;
