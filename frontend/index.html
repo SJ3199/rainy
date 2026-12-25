@@ -868,6 +868,17 @@ input[type=text],input[type=password],input[type=number]{padding:calc(14px*var(-
 .pull-spin{width:18px;height:18px;border-radius:50%;flex:none;border:3px solid rgba(21,153,220,.25);border-top-color:#1599dc}
 .pull-load.loading .pull-spin{animation:pullspin .7s linear infinite}
 @keyframes pullspin{to{transform:rotate(360deg)}}
+/* pull-refresh:start */
+.ptr-ind{position:fixed;z-index:60;left:50%;top:calc(10px + env(safe-area-inset-top));
+display:flex;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;
+background:rgba(255,253,244,.96);color:#0b6fb4;font-weight:800;
+font-size:calc(13px*var(--font-scale,.8421));box-shadow:0 4px 0 rgba(11,111,180,.18),0 10px 22px rgba(11,111,180,.22);
+opacity:0;pointer-events:none;transform:translate(-50%,-64px)}
+.ptr-ind .ptr-spin{width:17px;height:17px;border-radius:50%;flex:none;
+border:3px solid rgba(21,153,220,.25);border-top-color:#1599dc}
+.ptr-ind.refreshing .ptr-spin{animation:pullspin .7s linear infinite}
+/* pull-refresh:end */
+
 
 /* 设置页行间距固定等距：四按钮上方、两行之间、横向之间同为10px，字号滑杆拉动不忽细忽宽 */
 .setgrid{gap:10px;margin-top:10px}
@@ -1858,7 +1869,7 @@ async function delMeal(id){delPair('meal',id,null)}
   document.addEventListener('pointercancel',finish);
   let pull=null;
   document.addEventListener('pointerdown',e=>{
-    if(view!=='chat'||window.__loadingOlder)return;
+    if(view!=='chat'||window.__loadingOlder||!document.querySelector('#pullLoad .pull-spin'))return;
     const v=document.getElementById('view');
     if(!v||v.scrollTop>2||!e.target.closest||!e.target.closest('#view'))return;
     if(e.target.closest('button,input,textarea,select,a'))return;
@@ -1897,6 +1908,86 @@ async function delMeal(id){delPair('meal',id,null)}
   };
   document.addEventListener('pointerup',pullEnd);
   document.addEventListener('pointercancel',pullEnd);
+/* pull-refresh:start 桌面 PWA 无浏览器下拉刷新，手动补上 */
+(function(){
+  let ptr=null,refreshing=false,suppressClickUntil=0;
+  const ind=document.createElement('div');
+  ind.className='ptr-ind';ind.id='ptrInd';
+  ind.innerHTML='<span class="ptr-spin"></span><span class="ptr-text">下拉刷新</span>';
+  document.body.appendChild(ind);
+  const spin=ind.querySelector('.ptr-spin'),txt=ind.querySelector('.ptr-text');
+  function show(dy,ready){
+    const y=Math.min(112,dy*0.68);
+    ind.style.transition='none';
+    ind.style.transform='translate(-50%,'+(-64+y)+'px) scale('+(0.86+Math.min(0.14,dy/72*0.14)).toFixed(3)+')';
+    ind.style.opacity=dy>4?String(Math.min(1,0.35+dy/60)):'0';
+    spin.style.transform='rotate('+(dy*4.2)+'deg) scale('+(0.8+Math.min(0.35,dy/72*0.35)).toFixed(3)+')';
+    txt.textContent=ready?'松开刷新':'下拉刷新';
+  }
+  function hide(){
+    ind.style.transition='transform .28s cubic-bezier(.2,1.4,.4,1),opacity .22s ease';
+    ind.style.transform='translate(-50%,-64px)';ind.style.opacity='0';
+    ind.classList.remove('refreshing');spin.style.transform='';
+  }
+  async function doRefresh(){
+    if(refreshing)return;refreshing=true;
+    ind.classList.add('refreshing');txt.textContent='正在刷新…';
+    ind.style.transition='transform .2s ease,opacity .2s ease';
+    ind.style.transform='translate(-50%,0)';ind.style.opacity='1';
+    try{
+      if('serviceWorker' in navigator){
+        const reg=await navigator.serviceWorker.getRegistration().catch(()=>null);
+        if(reg)await reg.update().catch(()=>{});
+      }
+      if(typeof S!=='undefined'&&S&&S.me)await loadState();
+      else{location.reload();return}
+      toast('已刷新');
+    }catch(e){toast('刷新失败，再拉一次试试')}
+    finally{refreshing=false;setTimeout(hide,260)}
+  }
+  window.__rainyRefresh=doRefresh;
+  document.addEventListener('click',e=>{
+    if(Date.now()<suppressClickUntil){e.preventDefault();e.stopPropagation()}
+  },true);
+  document.addEventListener('pointerdown',e=>{
+    if(refreshing||ptr)return;
+    if(e.pointerType==='mouse')return;
+    if(!e.target.closest)return;
+    if(e.target.closest('button,input,textarea,select,a,.modal,.sheet,.bottomnav,.inputbar'))return;
+    if(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;
+    /* 对话页顶部下拉优先加载上一周（有更早记录时），不抢手势 */
+    if(typeof view!=='undefined'&&view==='chat'&&document.querySelector('#pullLoad .pull-spin'))return;
+    const v=document.getElementById('view');
+    if(v&&e.target.closest('#view')&&v.scrollTop>2)return;
+    if(v&&typeof view!=='undefined'&&view!=='home'&&!e.target.closest('#view'))return;
+    ptr={id:e.pointerId,x0:e.clientX,y0:e.clientY,dy:0,active:false};
+  },{passive:true});
+  document.addEventListener('pointermove',e=>{
+    if(!ptr||e.pointerId!==ptr.id)return;
+    const dx=e.clientX-ptr.x0,dy=e.clientY-ptr.y0;
+    if(!ptr.active){
+      if(dy<12)return;
+      if(Math.abs(dx)>dy){ptr=null;return}
+      const v=document.getElementById('view');
+      if(v&&typeof view!=='undefined'&&view!=='home'&&v.scrollTop>2){ptr=null;return}
+      ptr.active=true;
+    }
+    e.preventDefault();
+    ptr.dy=Math.max(0,dy);
+    show(ptr.dy,ptr.dy>=72);
+  },{passive:false});
+  const ptrEnd=e=>{
+    if(!ptr||e.pointerId!==ptr.id)return;
+    const cur=ptr;ptr=null;
+    if(!cur.active)return;
+    suppressClickUntil=Date.now()+450;
+    if(cur.dy>=72)doRefresh();else hide();
+  };
+  document.addEventListener('pointerup',ptrEnd);
+  document.addEventListener('pointercancel',ptrEnd);
+})();
+/* pull-refresh:end */
+
   document.addEventListener('click',e=>{
     if(window.__swipeJustEnded&&Date.now()-window.__swipeJustEnded<350){
       e.preventDefault();e.stopPropagation();window.__swipeJustEnded=0}
@@ -2094,7 +2185,6 @@ function setFontStep(i){i=+i;localStorage.setItem('rainy-font-step-v2',i);applyF
 function renderSettings(d){
   const s=S.own.settings;
   $('#view').innerHTML=`<div class="settings-page">
-  <h2 class="pagetitle">设置</h2>
   <div class="setgrid">
     <div class="setcard">
       <h3>昵称修改</h3>
@@ -2121,6 +2211,7 @@ function renderSettings(d){
       <button class="btn ghost set-action" onclick="logout()">退出切换</button>
     </div>
     <div class="set-actions" style="grid-column:1/-1">${installButtonHTML('wide set-action')}<button class="btn ghost set-action" onclick="location.href=API_BASE+'/api/export.json'">导出数据</button></div>
+    <div class="set-actions" style="grid-column:1/-1;grid-template-columns:1fr"><button class="btn ghost set-action" onclick="window.__rainyRefresh&&window.__rainyRefresh()">刷新数据</button></div>
     <div class="setcard font-slider-card">
       <div class="font-slider-head"><h3 style="margin:0">字体大小</h3><span class="font-slider-val" id="fontVal">${FONT_LABELS[fontStep()]} · ${FONT_STEPS[fontStep()]}px</span></div>
       <div class="font-preview" id="fontPreview" style="font-size:${FONT_STEPS[fontStep()]}px">哈咯呀，我在呢。今天过得怎么样？</div>
