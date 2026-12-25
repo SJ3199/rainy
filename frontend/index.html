@@ -1749,6 +1749,8 @@ function isMergedSupplement(d,x){
   if((d.messages||[]).some(a=>a.kind==='meal-chat'&&a.content===x.id))return true;
   /* 旧数据没绑标记：文字与近时刻照片餐说明同文，只在照片气泡显示一份 */
   const c=String(x.content||'').trim();if(!c)return false;
+  /* 说明句式才隐藏重复泡；食物重复吃（如又一个苹果）是新记录，不藏 */
+  if(!/^(这|那|刚才|上一)|周[一二三四五六日天]|星期|礼拜|照片里|图里|里面是|补充|喝的|吃的/.test(c))return false;
   const xt=new Date(x.created_at).getTime();if(isNaN(xt))return false;
   return (d.meals||[]).some(m=>m.photoUrl&&m.createdAt
     &&Math.abs(new Date(m.createdAt).getTime()-xt)<=10*60e3
