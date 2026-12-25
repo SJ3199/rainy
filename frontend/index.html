@@ -1744,8 +1744,14 @@ function mergedMealText(d,m){
   return segs.join('；');
 }
 function isMergedSupplement(d,x){
-  return x.role==='user'&&x.kind==='chat'
-    &&(d.messages||[]).some(a=>a.kind==='meal-chat'&&a.content===x.id);
+  if(x.role!=='user'||x.kind!=='chat')return false;
+  if((d.messages||[]).some(a=>a.kind==='meal-chat'&&a.content===x.id))return true;
+  /* 旧数据没绑标记：文字与近时刻照片餐说明同文，只在照片气泡显示一份 */
+  const c=String(x.content||'').trim();if(!c)return false;
+  const xt=new Date(x.created_at).getTime();if(isNaN(xt))return false;
+  return (d.meals||[]).some(m=>m.photoUrl&&m.createdAt
+    &&Math.abs(new Date(m.createdAt).getTime()-xt)<=10*60e3
+    &&String(m.text||'').split(/[；;]/).map(t=>t.trim()).includes(c));
 }
 function mealHTML(d,m,showReply=true,swipeReply=false,displayTime=''){
   const types=['早餐','午餐','加餐','晚餐','夜宵'];
