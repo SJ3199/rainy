@@ -1490,7 +1490,7 @@ S=await api('/api/state');restoreFailed();mergeOptimistic();persistFailed();rend
   if(pair){history.replaceState({},'',location.pathname);redeemPair(pair)}
 }
 function dayMeals(d,date){return d.meals.filter(m=>m.date===date)}
-function dayKcal(d,date){const t=(d.dailyTotals||[]).find(x=>x.date===date);if(t)return t.kcal;return dayMeals(d,date).filter(m=>m.status==='confirmed').reduce((a,m)=>a+m.totals.kcal,0)}
+function dayKcal(d,date){const t=(d.dailyTotals||[]).find(x=>x.date===date);if(t)return t.kcal;return dayMeals(d,date).filter(m=>m.status==='confirmed'||m.status==='analyzed').reduce((a,m)=>a+m.totals.kcal,0)}
 function addDaysStr(date,n){const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
 const chatFromByKey={},chatHasOlderByKey={};let calLoadingDay='';
 function mergeRangeInto(d,r){const mealIds=new Set(d.meals.map(m=>m.id));for(const m of r.meals)if(!mealIds.has(m.id))d.meals.push(m);d.meals.sort((a,b)=>`${a.date} ${a.time||''}`<`${b.date} ${b.time||''}`?-1:1);const msgIds=new Set((d.messages||[]).map(x=>x.id));d.messages=d.messages||[];for(const x of r.messages)if(!msgIds.has(x.id))d.messages.push(x);d.messages.sort((a,b)=>a.created_at<b.created_at?-1:1)}
@@ -1498,6 +1498,7 @@ async function fetchRange(from,to){const d=diary();const owner=readOnly()&&d.own
 async function loadOlderWeek(){if(window.__loadingOlder)return;const d=diary();const from=chatFromByKey[diaryKey]||d.windowFrom||addDaysStr(todayStr(),-6);const to=addDaysStr(from,-1),newFrom=addDaysStr(from,-7);window.__loadingOlder=true;const el=document.getElementById('pullLoad');if(el){el.classList.add('loading');el.style.height='44px';const t=el.querySelector('.pull-text');if(t)t.textContent='正在加载上一周…'}const v=document.getElementById('view');const oldH=v?v.scrollHeight:0,oldTop=v?v.scrollTop:0;try{const r=await fetchRange(newFrom,to);chatFromByKey[diaryKey]=newFrom;chatHasOlderByKey[diaryKey]=r.hasOlder;render();const nv=document.getElementById('view');if(nv){const keep=oldTop+(nv.scrollHeight-oldH);window.__keepScrollTop=keep;nv.scrollTop=keep;setTimeout(()=>{window.__keepScrollTop=null},700)}}catch(e){toast('加载失败，再拉一次试试');render()}finally{window.__loadingOlder=false}}
 async function selectCalDay(date){calDay=date;const d=diary();const loaded=d.meals.some(m=>m.date===date)||(d.messages||[]).some(x=>msgDate(x)===date);const has=(d.dailyTotals||[]).some(t=>t.date===date)||d.weights.some(w=>w.date===date);if(!loaded&&has&&date<(d.windowFrom||'9999')){calLoadingDay=date;render();try{await fetchRange(date,date)}catch(e){toast('这一天加载失败')}calLoadingDay='';render()}else render()}
 async function loadDayData(date){try{await fetchRange(date,date);render()}catch(e){toast('加载失败，再试一次')}}
+async function restoreDay(date){try{const r=await api('/api/restore-day',{method:'POST',body:JSON.stringify({date})});const n=(r.meals||0)+(r.weights||0)+(r.messages||0);await loadState();await fetchRange(date,date);render();toast(n?'已恢复这一天的 '+n+' 条记录':'这一天没有可恢复的记录')}catch(e){toast(e.message||'恢复失败，再试一次')}}
 function bottomNavHTML(){
   const item=(v,icon,label,extra='')=>`<button class="topbtn ${extra} ${view===v?'on':''}" onclick="setView('${v}')" aria-label="${label}"><img class="ic" src="${icon}" alt=""></button>`;
   return `<nav class="bottomnav">
@@ -1768,13 +1769,12 @@ function mealHTML(d,m,showReply=true,swipeReply=false,displayTime=''){
   if((m.status!=='pending'&&m.status!=='failed')||ca){
     const ft=mealFieldTexts(dm);
     h+=`<div class="msg them" ${swipeReply&&m.source==='chat'&&!readOnly()?`data-pair="meal:${m.id}" data-swipe="1"`:`data-pair-reply="meal:${m.id}"`}>${RAINY_SVG}<div class="bubble analysis">
-      <div class="sub">${AGENT_NAME} · AI 助手</div><div><span class="kcal" data-correct-field="${m.id}:kcal">${esc(correctionFieldText(m,'kcal',ft.kcal))}</span> 千卡 ${dStatus==='confirmed'?'<span class="pill">已计入</span>':'<span class="pill orange">待确认</span>'}</div>
+      <div class="sub">${AGENT_NAME} · AI 助手</div><div><span class="kcal" data-correct-field="${m.id}:kcal">${esc(correctionFieldText(m,'kcal',ft.kcal))}</span> 千卡 <span class="pill">已计入</span></div>
       <ul>${ft.items.map((txt,i)=>`<li data-correct-field="${m.id}:item:${i}">${esc(correctionFieldText(m,'item:'+i,txt))}</li>`).join('')}</ul>
       <div class="sub" data-correct-field="${m.id}:macros">${esc(correctionFieldText(m,'macros',ft.macros))}</div>
       ${dm.comment?`<div ${ca&&ca.fields.comment?`data-correct-field="${m.id}:comment"`:`class="tw" data-tw="${m.id}"`} style="margin-top:8px">${esc(correctionFieldText(m,'comment',dm.comment))}</div>`:''}
       <div id="edit-${m.id}"></div>
       ${readOnly()?'':`<div class="row">
-        ${m.status!=='confirmed'?`<button class="btn small" onclick="confirmMeal('${m.id}')">确认</button>`:''}
         <button class="btn ghost small" onclick="editMeal('${m.id}')">修改</button>
       </div>`}
     </div></div>`;
@@ -2428,6 +2428,7 @@ function renderHistory(d){
       <button class="btn ghost small" onclick="moveMonth(1)">›</button></div>
     <div class="cal">${cells}</div></div>
     <div class="daylabel">${calDay}${w?' · '+w.kg.toFixed(1)+'kg':''}</div>
+    ${readOnly()?'':`<div style="text-align:center;margin:0 auto 12px"><button class="btn ghost small" onclick="restoreDay('${calDay}')">恢复当天记录</button></div>`}
     ${calLoadingDay===calDay?'<div class="pull-load loading"><span class="pull-spin"></span><span class="pull-text">正在加载这一天…</span></div>':''}
     ${(()=>{const ev=[...dayMeals(d,calDay).map((m,i)=>({t:m.time||'00:00',i,h:mealHTML(d,m,true,true)})),
       ...d.weights.filter(w=>w.source==='chat'&&w.date===calDay).map((w,i)=>({t:'08:00',i:5000+i,h:weightPairHTML(d,w)})),
@@ -2447,7 +2448,7 @@ function renderData(d){
   if(!dates.length){$('#view').innerHTML='<div class="emptycard"><b>还没有食物记录</b><p>去和 Rainy 说说今天吃了什么吧。</p></div>';return}
   $('#view').innerHTML=dates.map(date=>{
     const meals=dayMeals(d,date);
-    const confirmed=meals.filter(m=>m.status==='confirmed');
+    const confirmed=meals.filter(m=>m.status==='confirmed'||m.status==='analyzed');
     const tot=(d.dailyTotals||[]).find(x=>x.date===date);
     const total=tot?tot.kcal:Math.round(confirmed.reduce((a,m)=>a+(m.totals?.kcal||0),0));
     const protein=tot?tot.protein:Math.round(confirmed.reduce((a,m)=>a+(m.totals?.protein||0),0));
@@ -2457,8 +2458,7 @@ function renderData(d){
     const label=date===t?'今天':date.slice(5).replace('-','月')+'日';
     const rows=meals.map(m=>{
       const name=m.text||(m.items&&m.items.length?m.items.map(i=>i.name).join('、'):'食物照片');
-      const pend=m.status==='pending'?'<span class="fpend">待分析</span>'
-        :m.status!=='confirmed'?'<span class="fpend">待确认</span>':'';
+      const pend=m.status==='pending'?'<span class="fpend">待分析</span>':'';
       const kcal=m.status==='pending'?'—':Math.round(m.totals?.kcal||0)+' 千卡';
       return `<div class="foodrow" data-pair="meal:${m.id}"${readOnly()?'':' data-swipe="1"'}><span class="ftime">${m.time} ${m.mealType}</span><span class="fname">${esc(name)}</span>${pend}<span class="fkcal">${kcal}</span></div>`;
     }).join('');
