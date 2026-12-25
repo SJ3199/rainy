@@ -1554,6 +1554,10 @@ function runCorrections(){
           }
           a.phase='refilling';
         }else if(!ready&&Date.now()-a.started>30000){
+          const _pm=(diary()&&diary().meals||[]).find(x=>x.id===id);
+          if(_pm&&_pm.status==='pending'){
+            /* 还在等 Rainy 回复：保持「正在修改」等轮询回填，不回填旧值、不重渲染 */
+            a.timer=setTimeout(tick,500);return}
           for(const f of Object.values(a.fields)){f.newMid=f.oldMid;f.shownMid=''}
           a.phase='refilling';
         }else{a.timer=setTimeout(tick,60);return}
@@ -1632,6 +1636,8 @@ function render(){
   const _ov=document.getElementById('view');
   if(_ov&&view==='chat'&&document.body.dataset.view==='chat'&&!(window.__chatForceBottom>Date.now()))
     window.__chatScrollTop=_ov.scrollTop;
+  /* 同页重渲染（轮询回填/定时刷新/修正完成）保留滚动位置；切页才回顶部 */
+  const _keepScroll=(_ov&&view!=='chat'&&document.body.dataset.view===view)?_ov.scrollTop:null;
   if(typeof resetKbState==='function')resetKbState();
   document.body.dataset.view=view;
   const d=diary();if(!d){diaryKey='own';return render()}
@@ -1658,7 +1664,11 @@ function render(){
   </div></div>`:''}${bottomNavHTML()}`;
   ({chat:renderChat,trend:renderTrend,history:renderHistory,data:renderData,weight:renderWeight,settings:renderSettings,memory:renderMemory,rainy:renderRainy})[view](d);
   syncLayers();
-  requestAnimationFrame(()=>fitView(true));
+  if(_keepScroll!=null){const _nv=document.getElementById('view');
+    if(_nv)_nv.scrollTop=_keepScroll}
+  requestAnimationFrame(()=>{fitView(true);
+    if(_keepScroll!=null){const _nv=document.getElementById('view');
+      if(_nv&&Math.abs(_nv.scrollTop-_keepScroll)>0.5)_nv.scrollTop=_keepScroll}});
 }
 /* 键盘位移量由 syncViewportNow 维护，fitView 据此算 #view bottom，
    键盘开/关/动画中几何一致，settle 时零跳变 */
@@ -2899,7 +2909,12 @@ setInterval(()=>{if(S&&document.visibilityState==='visible'&&view!=='chat'&&!win
 let chatSig='',chatPolling=false;
 function stateSig(){try{const d=diary();return JSON.stringify([d.meals.map(m=>[m.id,m.status,m.comment,m.mealType,(m.items||[]).map(i=>i.name+i.grams+i.kcal).join(',')]),(d.messages||[]).map(x=>x.id),d.weights.length])}catch(e){return ''}}
 let lastVersion=null;
-async function pollChat(){if(chatPolling||draftComposing||!S||document.visibilityState!=='visible'||view!=='chat'||window.__pairAnimating||window.__loadingOlder)return;chatPolling=true;
+function hasPendingWork(){try{const d=diary();return correctionAnims.size>0
+  ||!!(d&&(d.meals||[]).some(m=>m.status==='pending'))}catch(e){return false}}
+async function pollChat(){if(chatPolling||draftComposing||!S||document.visibilityState!=='visible'||window.__pairAnimating||window.__loadingOlder)return;
+  if(view!=='chat'&&!hasPendingWork())return;
+  if(document.querySelector('.editgrid'))return; /* 修改框开着不重渲染，免得输入被清 */
+  chatPolling=true;
   try{
     if(!readOnly()){
       const ver=await api('/api/version');
@@ -2919,7 +2934,7 @@ async function pollChat(){if(chatPolling||draftComposing||!S||document.visibilit
         v.scrollTop=nearBottom?v.scrollHeight:(keepTop??v.scrollTop)});
       if(!nearBottom)setTimeout(()=>{window.__keepScrollTop=null},700);}
   }catch(e){}finally{chatPolling=false}}
-(function pollLoop(){const waiting=optimisticChats.size>0||[...optimisticMeals.values()].some(m=>m.status==='pending');setTimeout(async()=>{await pollChat();pollLoop()},waiting?350:1000)})();
+(function pollLoop(){const waiting=optimisticChats.size>0||[...optimisticMeals.values()].some(m=>m.status==='pending')||hasPendingWork();setTimeout(async()=>{await pollChat();pollLoop()},waiting?350:1000)})();
 const twSeen=new Set(JSON.parse(sessionStorage.getItem('twSeen')||'[]'));
 function typewrite(){document.querySelectorAll('.tw').forEach(el=>{const id=el.dataset.tw;if(twSeen.has(id))return;twSeen.add(id);sessionStorage.setItem('twSeen',JSON.stringify([...twSeen]));const full=el.textContent;el.textContent='';let i=0;const t=setInterval(()=>{el.textContent=full.slice(0,++i);if(i>=full.length)clearInterval(t)},20);const card=el.closest('.analysis');if(card){card.querySelectorAll('.kcal,li,.sub').forEach((n,j)=>{n.style.opacity='0';n.style.transition='opacity .5s';setTimeout(()=>n.style.opacity='1',j*180)})}})}
 new MutationObserver(()=>typewrite()).observe(document.body,{childList:true,subtree:true});
