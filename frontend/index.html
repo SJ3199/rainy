@@ -106,6 +106,12 @@ box-shadow:0 6px 0 rgba(11,111,180,.22),0 14px 28px rgba(11,111,180,.25),inset 0
 .sendbtn{width:50px;height:50px;border-radius:50%;border:0;cursor:pointer;flex:none;font-size:calc(22px*var(--font-scale,.8421));font-weight:900;color:#fff;
 background:linear-gradient(180deg,#4fc9f7,#1599dc);box-shadow:0 4px 0 #0b6fb4,inset 0 3px 0 rgba(255,255,255,.55);display:none}
 .sendbtn.show{display:block}
+.pending-photos{display:flex;gap:8px;padding:0 0 8px 90px;overflow-x:auto;scrollbar-width:none}
+.pending-photos::-webkit-scrollbar{display:none}
+.pending-thumb{position:relative;flex:none;width:56px;height:56px}
+.pending-thumb img{width:56px;height:56px;object-fit:cover;border-radius:16px;display:block;box-shadow:0 3px 0 rgba(11,111,180,.25)}
+.pending-thumb button{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;border:0;cursor:pointer;background:#1599dc;color:#fff;font-size:14px;font-weight:900;line-height:1;box-shadow:0 2px 0 #0b6fb4}
+
 .sendbtn:active{transform:translateY(3px);box-shadow:0 1px 0 #0b6fb4}
 .sentence{font-size:calc(20px*var(--font-scale,.8421));font-weight:800;line-height:1.5}
 table{width:100%;border-collapse:collapse;font-size:calc(15px*var(--font-scale,.8421))}
@@ -973,6 +979,28 @@ function mergeOptimistic(){if(!S||!S.own)return;
     else if(!S.own.messages.some(x=>x.id===m.id))S.own.messages.push(m);
   }
 }
+
+/* 待发送照片预览：选图不直发，可继续输文字一起发送 */
+let pendingPhotos=[],draftText='';
+function addPendingPhotos(items){
+  for(const it of items)pendingPhotos.push({id:crypto.randomUUID(),...it});
+  if(view!=='chat')view='chat';
+  render();
+  const inp=document.getElementById('msg');if(inp)inp.focus();
+}
+function removePendingPhoto(id){
+  const p=pendingPhotos.find(x=>x.id===id);
+  if(p&&p.file&&p.url)URL.revokeObjectURL(p.url);
+  pendingPhotos=pendingPhotos.filter(x=>x.id!==id);
+  render();
+  const inp=document.getElementById('msg');if(inp)inp.focus();
+}
+async function sendPendingPhotos(text){
+  const photos=[...pendingPhotos];pendingPhotos=[];draftText='';
+  const clientIds=photos.map((p,i)=>addOptimistic(p.url,i===0?text:''));
+  clientIds.forEach((cid,i)=>{const om=optimisticMeals.get(cid);if(om){om._file=photos[i].file||null;om._dataUrl=photos[i].dataUrl||null}});
+  for(const cid of clientIds)await postOptimistic(cid);
+}
 function addOptimistic(photoUrl,text){
   const clientId=crypto.randomUUID();
   const m={id:'local-'+clientId,clientId,date:recordDate(),time:timeStr(),createdAt:new Date().toISOString(),mealType:mealTypeByHour(+shParts().hour),
@@ -988,7 +1016,7 @@ function dropOptimistic(clientId){const m=optimisticMeals.get(clientId);optimist
 function persistFailed(){try{const arr=[...optimisticMeals.values()].filter(m=>m.status==='failed'&&!m.photoUrl).map(m=>({clientId:m.clientId,date:m.date,time:m.time,createdAt:m.createdAt,mealType:m.mealType,text:m.text}));localStorage.setItem('rainy-failed',JSON.stringify(arr))}catch(e){}}
 function restoreFailed(){try{for(const f of JSON.parse(localStorage.getItem('rainy-failed')||'[]')){if(optimisticMeals.has(f.clientId))continue;optimisticMeals.set(f.clientId,{id:'local-'+f.clientId,...f,photoUrl:null,status:'failed',items:[],comment:'',totals:{kcal:0,protein:0,carbs:0,fat:0,fiber:0}})}}catch(e){}}
 function markFailed(clientId){const m=optimisticMeals.get(clientId);if(!m)return;m.status='failed';m._sending=false;mergeOptimistic();persistFailed();render();toast('没发出去，点消息重试')}
-async function postOptimistic(clientId){const m=optimisticMeals.get(clientId);if(!m||m._sending)return;m._sending=true;m.status='pending';render();
+async function postOptimistic(clientId){const m=optimisticMeals.get(clientId);if(!m||m._sending)return;m._sending=true;m.status='pending';render();if(!m._dataUrl&&!m._file)startCorrectionForSupplement(m.text);
   try{let photoDataUrl=m._dataUrl||null;if(!photoDataUrl&&m._file)photoDataUrl=await compress(m._file);
     const res=await api('/api/meals',{method:'POST',body:JSON.stringify({date:m.date,time:m.time,mealType:m.mealType,text:m.text,photoDataUrl,clientId})});
     if(window.__deletedClientIds&&window.__deletedClientIds.has(clientId)){optimisticMeals.delete(clientId);
@@ -1270,7 +1298,189 @@ async function login(){
     $('#err').textContent=e.message}
 }
 function preserveOlder(oldS,newS){if(!oldS||!newS)return;const pairs=[[oldS.own,newS.own]];for(const sh of newS.shared||[]){const o=(oldS.shared||[]).find(x=>x.pairingId===sh.pairingId);if(o)pairs.push([o,sh])}for(const [o,n] of pairs){if(!o||!n||!n.windowFrom)continue;const tomb=window.__deletedPairIds||new Set();const mealIds=new Set(n.meals.map(m=>m.id));for(const m of o.meals)if(m.date<n.windowFrom&&!mealIds.has(m.id)&&!tomb.has('meal:'+m.id))n.meals.push(m);n.meals.sort((a,b)=>`${a.date} ${a.time||''}`<`${b.date} ${b.time||''}`?-1:1);const msgIds=new Set((n.messages||[]).map(x=>x.id));n.messages=n.messages||[];for(const x of o.messages||[])if(String(x.created_at)<n.windowFrom&&!msgIds.has(x.id)&&!tomb.has('chat:'+x.id))n.messages.push(x);n.messages.sort((a,b)=>a.created_at<b.created_at?-1:1)}}
-function applyState(d){const oldS=S;S=d;if(oldS&&oldS.me&&d.me&&oldS.me.id!==d.me.id){for(const k in chatFromByKey)delete chatFromByKey[k];for(const k in chatHasOlderByKey)delete chatHasOlderByKey[k];if(typeof lastVersion!=='undefined')lastVersion=null}preserveOlder(oldS,S);restoreFailed();mergeOptimistic();persistFailed();render();try{const s=JSON.stringify(S);if(s.length<1500000)localStorage.setItem('rainy-state-v1',s)}catch(e){}if(typeof stateSig==='function')chatSig=stateSig();
+
+/* 错误回复修正动画：只回退错误部分 → 正在修改 → 回填同一框，其余不动 */
+const correctionAnims=new Map();
+function mealFieldTexts(m){
+  const t=m.totals||{kcal:0,protein:0,carbs:0,fat:0};
+  return {kcal:String(Math.round(t.kcal||0)),
+    macros:`蛋白 ${Math.round(t.protein||0)}g · 碳水 ${Math.round(t.carbs||0)}g · 脂肪 ${Math.round(t.fat||0)}g`,
+    comment:m.comment||'',
+    items:(m.items||[]).map(i=>`${i.name} ${i.grams?i.grams+'g · ':''}${Math.round(i.kcal||0)}千卡`)};
+}
+function diffField(oldText,newText){
+  let p=0;while(p<oldText.length&&p<newText.length&&oldText[p]===newText[p])p++;
+  let s=0;while(s<oldText.length-p&&s<newText.length-p&&oldText[oldText.length-1-s]===newText[newText.length-1-s])s++;
+  return {oldText,newText,prefix:oldText.slice(0,p),suffix:s?oldText.slice(oldText.length-s):'',
+    oldMid:oldText.slice(p,oldText.length-s),newMid:newText.slice(p,newText.length-s),
+    shownMid:oldText.slice(p,oldText.length-s)};
+}
+function midField(oldText,mid){
+  const i=oldText.indexOf(mid);
+  if(i<0)return null;
+  return {oldText,newText:null,prefix:oldText.slice(0,i),suffix:oldText.slice(i+mid.length),
+    oldMid:mid,newMid:null,shownMid:mid};
+}
+function ensureCorrection(m){
+  let a=correctionAnims.get(m.id);
+  if(!a){
+    a={oldMeal:JSON.parse(JSON.stringify({items:m.items||[],totals:m.totals,comment:m.comment||'',status:m.status})),
+      fields:{},phase:'deleting',started:Date.now()};
+    correctionAnims.set(m.id,a);
+  }
+  return a;
+}
+function addCorrectionField(a,key,field){
+  if(field&&(field.oldMid||field.newMid))a.fields[key]=field;
+}
+function correctionFieldText(m,key,current){
+  const a=correctionAnims.get(m.id),f=a&&a.fields[key];
+  if(!f)return current;
+  if(a.phase==='modifying')return f.prefix+(key==='kcal'?'…':'正在修改…')+f.suffix;
+  return f.prefix+f.shownMid+f.suffix;
+}
+function detectCorrections(oldS,newS){
+  try{
+    if(!oldS||!newS||!oldS.me||!newS.me||oldS.me.id!==newS.me.id)return;
+    const oldMeals=(oldS.own&&oldS.own.meals)||[],newMeals=(newS.own&&newS.own.meals)||[];
+    for(const nm of newMeals){
+      if(nm.status==='pending'||nm.status==='failed')continue;
+      let a=correctionAnims.get(nm.id);
+      const om=oldMeals.find(x=>x.id===nm.id);
+      const base=a?a.oldMeal:om;
+      if(!base)continue;
+      if(!a&&(!om||om.status==='pending'||(!om.comment&&!(om.items||[]).length)))continue;
+      const oldT=mealFieldTexts(base),newT=mealFieldTexts(nm);
+      const changed=[];
+      for(const k of ['kcal','macros','comment'])if(oldT[k]!==newT[k])changed.push([k,oldT[k],newT[k]]);
+      newT.items.forEach((txt,i)=>{if(oldT.items[i]!==undefined&&oldT.items[i]!==txt)changed.push(['item:'+i,oldT.items[i],txt])});
+      if(!changed.length)continue;
+      if(!a)a=ensureCorrection(om);
+      for(const [k,oldText,newText] of changed){
+        const f=a.fields[k];
+        if(f)f.newText=newText;
+        else addCorrectionField(a,k,diffField(oldText,newText));
+      }
+    }
+  }catch(e){}
+}
+function parseCorrectionFrontend(t){
+  const s=String(t||'').replace(/\s/g,'').replace(/[。！!]+$/,'');
+  if(!s||s.length>40)return null;
+  const clean=x=>String(x||'').replace(/^[，,、是]+/,'').replace(/(的|啦|了)$/,'');
+  const patterns=[/^(?:这|那)?(?:个|张|碗|杯|份|盘)?不是(.{1,20}?)[，,]?(?:应该)?是(.{1,30})$/,
+    /^(.{1,20}?)不是[，,]?(?:应该)?是(.{1,30})$/,
+    /^(?:把)?(.{1,20}?)(?:改成|换成|应该是)(.{1,30})$/,
+    /^不是(.{1,20}?)[，,](.{1,30})$/];
+  for(const re of patterns){
+    const m=s.match(re);if(!m)continue;
+    const wrong=clean(m[1]),right=clean(m[2]);
+    if(!wrong||!right||wrong===right||/(我|你|他|她|很|太|想|饿|累|好|不)/.test(wrong))return null;
+    if(['早餐','午餐','加餐','晚餐','夜宵'].includes(wrong))return null;
+    return {wrong,right};
+  }
+  return null;
+}
+function startCorrectionForSupplement(text){
+  try{
+    const t=String(text||'').trim(),d=diary();if(!d)return;
+    const corr=parseCorrectionFrontend(t);
+    if(corr){
+      const meals=[...(d.meals||[])].reverse().filter(m=>m.status!=='pending'&&m.status!=='failed'
+        &&(!m.createdAt||Date.now()-new Date(m.createdAt).getTime()<24*3600e3));
+      const m=meals.find(mm=>(mm.items||[]).some(i=>String(i.name).includes(corr.wrong))
+        ||String(mm.comment||'').includes(corr.wrong));
+      if(!m)return;
+      const a=ensureCorrection(m),texts=mealFieldTexts(m);
+      texts.items.forEach((txt,i)=>{if(txt.includes(corr.wrong))addCorrectionField(a,'item:'+i,midField(txt,corr.wrong))});
+      if(texts.comment.includes(corr.wrong))addCorrectionField(a,'comment',midField(texts.comment,corr.wrong));
+      render();runCorrections();return;
+    }
+    if(!/(周|星期|礼拜)[一二三四五六日天]|昨天|前天|不是(早餐|午餐|加餐|晚餐|夜宵)/.test(t))return;
+    if(!/^(这|那)|周|星期|礼拜|昨天|前天|不是/.test(t))return;
+    const meals=(d.meals||[]).filter(m=>m.photoUrl&&m.comment&&m.status!=='pending'&&m.status!=='failed');
+    const m=meals[meals.length-1];if(!m)return;
+    if(m.createdAt&&Date.now()-new Date(m.createdAt).getTime()>10*60e3)return;
+    const a=ensureCorrection(m);
+    const seg=(m.comment.match(/记到[^，。；]*/) || [])[0];
+    addCorrectionField(a,'comment',seg?midField(m.comment,seg):diffField(m.comment,''));
+    render();runCorrections();
+  }catch(e){}
+}
+function startCorrectionForEdit(m,newItems){
+  try{
+    const a=ensureCorrection(m),texts=mealFieldTexts(m);
+    newItems.forEach((ni,i)=>{
+      const oi=(m.items||[])[i];if(!oi)return;
+      if(oi.name!==ni.name||(+oi.grams||0)!==(+ni.grams||0)){
+        const predicted=`${ni.name} ${ni.grams?ni.grams+'g · ':''}${Math.round(oi.kcal||0)}千卡`;
+        const f=diffField(texts.items[i],predicted);f.newText=null;f.newMid=null;
+        addCorrectionField(a,'item:'+i,f);
+        if(oi.name!==ni.name&&texts.comment.includes(oi.name))
+          addCorrectionField(a,'comment',midField(texts.comment,oi.name));
+      }
+    });
+    if(!Object.keys(a.fields).length)correctionAnims.delete(m.id);
+  }catch(e){}
+}
+function updateCorrectionDom(id,a){
+  document.querySelectorAll('[data-correct-field^="'+id+':"]').forEach(el=>{
+    const key=el.dataset.correctField.slice(id.length+1),f=a.fields[key];
+    if(!f)return;
+    el.textContent=a.phase==='modifying'
+      ?f.prefix+(key==='kcal'?'…':'正在修改…')+f.suffix
+      :f.prefix+f.shownMid+f.suffix;
+  });
+}
+function runCorrections(){
+  for(const [id,a] of correctionAnims){
+    if(a.running||!Object.keys(a.fields).length)continue;a.running=true;
+    const tick=()=>{
+      if(a.phase==='deleting'){
+        let done=true;
+        for(const f of Object.values(a.fields)){
+          const step=Math.max(1,Math.ceil(f.oldMid.length/18));
+          f.shownMid=f.shownMid.slice(0,-step);
+          if(f.shownMid.length>0)done=false;
+        }
+        updateCorrectionDom(id,a);
+        if(!done){a.timer=setTimeout(tick,16);return}
+        a.phase='modifying';a.modifyingAt=Date.now();updateCorrectionDom(id,a);
+        a.timer=setTimeout(tick,60);return;
+      }
+      if(a.phase==='modifying'){
+        updateCorrectionDom(id,a);
+        const ready=Object.values(a.fields).some(f=>f.newText!==null&&f.newText!==undefined);
+        if(ready&&Date.now()-a.modifyingAt>=350){
+          for(const f of Object.values(a.fields)){
+            if(f.newText!==null&&f.newText!==undefined){
+              const df=diffField(f.oldText,f.newText);
+              f.prefix=df.prefix;f.suffix=df.suffix;f.newMid=df.newMid;
+            }else f.newMid=f.oldMid;
+            f.shownMid='';
+          }
+          a.phase='refilling';
+        }else if(!ready&&Date.now()-a.started>30000){
+          for(const f of Object.values(a.fields)){f.newMid=f.oldMid;f.shownMid=''}
+          a.phase='refilling';
+        }else{a.timer=setTimeout(tick,60);return}
+      }
+      if(a.phase==='refilling'){
+        let done=true;
+        for(const f of Object.values(a.fields)){
+          const step=Math.max(1,Math.ceil((f.newMid||'').length/24));
+          f.shownMid=(f.newMid||'').slice(0,f.shownMid.length+step);
+          if(f.shownMid.length<(f.newMid||'').length)done=false;
+        }
+        updateCorrectionDom(id,a);
+        if(!done){a.timer=setTimeout(tick,18);return}
+        correctionAnims.delete(id);a.running=false;render();
+      }
+    };
+    tick();
+  }
+}
+function applyState(d){const oldS=S;S=d;if(oldS&&oldS.me&&d.me&&oldS.me.id!==d.me.id){for(const k in chatFromByKey)delete chatFromByKey[k];for(const k in chatHasOlderByKey)delete chatHasOlderByKey[k];if(typeof lastVersion!=='undefined')lastVersion=null}detectCorrections(oldS,S);preserveOlder(oldS,S);restoreFailed();mergeOptimistic();persistFailed();render();runCorrections();try{const s=JSON.stringify(S);if(s.length<1500000)localStorage.setItem('rainy-state-v1',s)}catch(e){}if(typeof stateSig==='function')chatSig=stateSig();
   const pair=new URLSearchParams(location.search).get('pair');
   if(pair){history.replaceState({},'',location.pathname);redeemPair(pair)}
 }
@@ -1338,15 +1548,15 @@ function render(){
   </div>`:''}
   ${readOnly()?`<div class="readonly">正在看 ${esc(ownerName)} 的日记 · 只读</div>`:''}
   <div id="view"></div>
-    ${view==='chat'&&!readOnly()?`<div class="inputbar">${backfillDate?`<div class="backfill-pill">正在补录昨天 · 发的都记到昨天<button onclick="exitBackfill()">补完了</button></div>`:''}<div class="inner">
+    ${view==='chat'&&!readOnly()?`<div class="inputbar">${backfillDate?`<div class="backfill-pill">正在补录昨天 · 发的都记到昨天<button onclick="exitBackfill()">补完了</button></div>`:''}${pendingPhotos.length?`<div class="pending-photos">${pendingPhotos.map(p=>`<span class="pending-thumb"><img src="${p.url}" alt="待发送照片"><button onclick="removePendingPhoto('${p.id}')" aria-label="移除这张">×</button></span>`).join('')}</div>`:''}<div class="inner">
     <button class="photobtn" onclick="openCamera()" aria-label="拍照发食物">
       <img src="${ASSETS.camera}" alt="">
     </button>
     <input type="file" id="fileCamera" accept="image/*" capture="environment" class="hidden" onchange="sendPhotos(this)">
     <input type="file" id="fileAlbum" accept="image/*" multiple class="hidden" onchange="sendPhotos(this)">
     <div class="inputwrap">
-      <input type="text" id="msg" placeholder="${backfillDate?'补录昨天：食物或体重…':'吃了什么，或和 Rainy 聊聊…'}" oninput="document.getElementById('sendBtn').classList.toggle('show',!!this.value.trim())" onkeydown="if(event.key==='Enter')sendText()">
-      <button class="sendbtn" id="sendBtn" onclick="sendText()" aria-label="发送">↑</button>
+      <input type="text" id="msg" value="${esc(draftText)}" placeholder="${pendingPhotos.length?'说说这张照片…':backfillDate?'补录昨天：食物或体重…':'吃了什么，或和 Rainy 聊聊…'}" oninput="draftText=this.value;document.getElementById('sendBtn').classList.toggle('show',!!this.value.trim()||pendingPhotos.length>0)" onkeydown="if(event.key==='Enter')sendText()">
+      <button class="sendbtn${draftText.trim()||pendingPhotos.length?' show':''}" id="sendBtn" onclick="sendText()" aria-label="发送">↑</button>
     </div>
   </div></div>`:''}${bottomNavHTML()}`;
   ({chat:renderChat,trend:renderTrend,history:renderHistory,data:renderData,weight:renderWeight,settings:renderSettings,memory:renderMemory,rainy:renderRainy})[view](d);
@@ -1520,21 +1730,42 @@ function weightReply(d,w){
   if(target&&w.kg<=target)s+='已经到目标啦！';
   return s;
 }
+
+/* 已合并进餐的后发说明：并入照片气泡显示，不再单独成泡 */
+function mergedMealText(d,m){
+  const segs=[...new Set(String(m.text||'').split(/[；;]/).map(s=>s.trim()).filter(Boolean))];
+  const chatIds=(d.messages||[]).filter(a=>a.kind==='meal-chat'&&a.ref_id===m.id).map(a=>a.content);
+  const supps=(d.messages||[]).filter(x=>chatIds.includes(x.id))
+    .sort((a,b)=>String(a.created_at)<String(b.created_at)?-1:1);
+  for(const x of supps){
+    const c=String(x.content||'').trim();
+    if(c&&!segs.includes(c))segs.push(c);
+  }
+  return segs.join('；');
+}
+function isMergedSupplement(d,x){
+  return x.role==='user'&&x.kind==='chat'
+    &&(d.messages||[]).some(a=>a.kind==='meal-chat'&&a.content===x.id);
+}
 function mealHTML(d,m,showReply=true,swipeReply=false,displayTime=''){
   const types=['早餐','午餐','加餐','晚餐','夜宵'];
   let h=m.source==='chat'?'':`<div class="msg me" data-pair="meal:${m.id}"${readOnly()?'':' data-swipe="1"'}><div class="bubble">
     ${m.photoUrl?`<img src="${apiUrl(m.photoUrl)}" alt="食物照片" loading="lazy" decoding="async">`:''}
-    ${m.text?`<div style="margin-top:${m.photoUrl?8:0}px">${esc(m.text)}</div>`:''}
+    ${(()=>{const mt=mergedMealText(d,m);return mt?`<div style="margin-top:${m.photoUrl?8:0}px">${esc(mt)}</div>`:''})()}
     <div class="meta"><span>${displayTime||m.time}</span><span class="mealtype" ${readOnly()?'':`onclick="cycleType('${m.id}')"`}>${m.mealType}</span>
     ${m.status==='pending'&&!m.items.length?'<span>发送中…</span>':''}${m.status==='failed'?`<span style="color:#d64541;cursor:pointer;font-weight:700" onclick="retryMeal('${m.clientId}')">发送失败 · 点这里重试</span>`:''}
     ${readOnly()?'':`<span style="cursor:pointer" onclick="delPair('meal','${m.id}',this)">删除</span>`}</div>
   </div></div>`;
-  if(m.status!=='pending'&&m.status!=='failed'){
+  const ca=correctionAnims.get(m.id);
+  const dm=ca?{...m,items:ca.oldMeal.items,totals:ca.oldMeal.totals,comment:ca.oldMeal.comment}:m;
+  const dStatus=ca?ca.oldMeal.status:m.status;
+  if((m.status!=='pending'&&m.status!=='failed')||ca){
+    const ft=mealFieldTexts(dm);
     h+=`<div class="msg them" ${swipeReply&&m.source==='chat'&&!readOnly()?`data-pair="meal:${m.id}" data-swipe="1"`:`data-pair-reply="meal:${m.id}"`}>${RAINY_SVG}<div class="bubble analysis">
-      <div class="sub">${AGENT_NAME} · AI 助手</div><div><span class="kcal">${Math.round(m.totals.kcal)}</span> 千卡 ${m.status==='confirmed'?'<span class="pill">已计入</span>':'<span class="pill orange">待确认</span>'}</div>
-      <ul>${m.items.map(i=>`<li>${esc(i.name)} ${i.grams?i.grams+'g · ':''}${Math.round(i.kcal)}千卡</li>`).join('')}</ul>
-      <div class="sub">蛋白 ${Math.round(m.totals.protein)}g · 碳水 ${Math.round(m.totals.carbs)}g · 脂肪 ${Math.round(m.totals.fat)}g</div>
-      ${m.comment?`<div class="tw" data-tw="${m.id}" style="margin-top:8px">${esc(m.comment)}</div>`:''}
+      <div class="sub">${AGENT_NAME} · AI 助手</div><div><span class="kcal" data-correct-field="${m.id}:kcal">${esc(correctionFieldText(m,'kcal',ft.kcal))}</span> 千卡 ${dStatus==='confirmed'?'<span class="pill">已计入</span>':'<span class="pill orange">待确认</span>'}</div>
+      <ul>${ft.items.map((txt,i)=>`<li data-correct-field="${m.id}:item:${i}">${esc(correctionFieldText(m,'item:'+i,txt))}</li>`).join('')}</ul>
+      <div class="sub" data-correct-field="${m.id}:macros">${esc(correctionFieldText(m,'macros',ft.macros))}</div>
+      ${dm.comment?`<div ${ca&&ca.fields.comment?`data-correct-field="${m.id}:comment"`:`class="tw" data-tw="${m.id}"`} style="margin-top:8px">${esc(correctionFieldText(m,'comment',dm.comment))}</div>`:''}
       <div id="edit-${m.id}"></div>
       ${readOnly()?'':`<div class="row">
         ${m.status!=='confirmed'?`<button class="btn small" onclick="confirmMeal('${m.id}')">确认</button>`:''}
@@ -1587,15 +1818,15 @@ function renderChat(d){
          记录日期只决定日历归纳。typing/分析回复紧跟该餐 */
       const ev=[...ms.map((m,i)=>{const st=mealSentDT(m);return{t:`${st.date} ${st.time}`,s:m.createdAt||'',i,h:mealHTML(d,m,m.status!=='pending'||(m.items&&m.items.length)||m===lastPending,false,st.time)}}),
         ...d.weights.filter(w=>w.source==='chat'&&weightSentDT(w).date===date).map((w,i)=>{const st=weightSentDT(w);return{t:`${st.date} ${st.time}`,s:w.created_at||'',i:5000+i,h:weightPairHTML(d,w)}}),
-        ...(d.messages||[]).filter(x=>((x.role==='user'&&x.kind==='chat')||((x.author==='agent'||x.author==='rainy')&&x.kind==='text'&&x.content&&!/^\d{4}-\d{2}-\d{2}$/.test(x.ref_id||'')))&&sentDT(x).date===date)
+        ...(d.messages||[]).filter(x=>(((x.role==='user'&&x.kind==='chat'&&!isMergedSupplement(d,x)))||((x.author==='agent'||x.author==='rainy')&&x.kind==='text'&&x.content&&!/^\d{4}-\d{2}-\d{2}$/.test(x.ref_id||'')))&&sentDT(x).date===date)
           .map((x,i)=>{const lt=sentDT(x);
             if(x.role==='user'){const answered=(d.messages||[]).some(a=>a.role==='agent'&&a.ref_id===x.id);
               const fresh=Date.now()-new Date(x.created_at).getTime()<180000;
               const typing=!answered&&(x._pending||fresh)&&!readOnly()?`<div class="msg them" data-pair-reply="chat:${x.id}">${RAINY_SVG}<div class="bubble"><span class="typing">正在输入中<span class="tdots"><i>.</i><i>.</i><i>.</i></span></span></div></div>`:'';
               const linkedMeal=((d.messages||[]).find(a=>a.kind==='meal-chat'&&a.content===x.id)||{}).ref_id||(d.meals.find(mm=>mm.source==='chat'&&mm.text===x.content)||{}).id;
-              return{t:`${lt.date} ${lt.time}`,i:10000+i,h:`<div class="msg me" data-pair="chat:${x.id}"${linkedMeal?` data-pair-also="meal:${linkedMeal}"`:''}${readOnly()?'':' data-swipe="1"'}><div class="bubble">${esc(x.content)}<div class="meta"><span>${lt.time}</span>${x._pending?'<span>发送中…</span>':''}${x._failed?`<span style="color:#d64541;cursor:pointer;font-weight:700" onclick="retryChat('${x.clientId}')">发送失败 · 点这里重试</span>`:''}${readOnly()?'':`<span style="cursor:pointer" onclick="delPair('chat','${x.id}',this)">删除</span>`}</div></div></div>${typing}`}}
+              return{t:`${lt.date} ${lt.time}`,s:x.created_at||'',i:10000+i,h:`<div class="msg me" data-pair="chat:${x.id}"${linkedMeal?` data-pair-also="meal:${linkedMeal}"`:''}${readOnly()?'':' data-swipe="1"'}><div class="bubble">${esc(x.content)}<div class="meta"><span>${lt.time}</span>${x._pending?'<span>发送中…</span>':''}${x._failed?`<span style="color:#d64541;cursor:pointer;font-weight:700" onclick="retryChat('${x.clientId}')">发送失败 · 点这里重试</span>`:''}${readOnly()?'':`<span style="cursor:pointer" onclick="delPair('chat','${x.id}',this)">删除</span>`}</div></div></div>${typing}`}}
             const fresh=Date.now()-new Date(x.created_at).getTime()<120000;
-            return{t:`${lt.date} ${lt.time}`,i:10000+i,h:`<div class="msg them"${x.ref_id?` data-pair-reply="${/^\d{4}-\d{2}-\d{2}$/.test(x.ref_id)?'weight':'chat'}:${x.ref_id}"`:''}>${RAINY_SVG}<div class="bubble"><div class="sub">${AGENT_NAME} · AI 助手</div>${fresh?`<span class="tw" data-tw="${x.id}">${esc(x.content)}</span>`:esc(x.content)}</div></div>`}})];
+            return{t:`${lt.date} ${lt.time}`,s:x.created_at||'',i:10000+i,h:`<div class="msg them"${x.ref_id?` data-pair-reply="${/^\d{4}-\d{2}-\d{2}$/.test(x.ref_id)?'weight':'chat'}:${x.ref_id}"`:''}>${RAINY_SVG}<div class="bubble"><div class="sub">${AGENT_NAME} · AI 助手</div>${fresh?`<span class="tw" data-tw="${x.id}">${esc(x.content)}</span>`:esc(x.content)}</div></div>`}})];
       return ev.sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:(a.s||'')<(b.s||'')?-1:(a.s||'')>(b.s||'')?1:a.i-b.i).map(e=>e.h).join('')})()}`;
   }).join('');
   const v=$('#view');
@@ -1614,17 +1845,21 @@ function yesterdayStr(){const d=new Date();d.setDate(d.getDate()-1);
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function exitBackfill(){backfillDate='';sessionStorage.removeItem('rainy-backfill');render();toast('好，回到今天啦')}
 async function sendText(){
-  const text=$('#msg').value.trim();if(!text)return;
-  if(!beginSend('text:'+text))return;
-  try{await sendTextInner(text)}finally{endSend()}
+  const text=$('#msg')?$('#msg').value.trim():draftText.trim();
+  if(!text&&!pendingPhotos.length)return;
+  if(!beginSend('text:'+text+':'+pendingPhotos.length))return;
+  try{
+    if(pendingPhotos.length)await sendPendingPhotos(text);
+    else await sendTextInner(text);
+  }finally{endSend()}
 }
 async function sendTextInner(text){
   if(backfillDate&&/补完了|补完啦|回到今天|取消补录|不补了/.test(text)){
-    $('#msg').value='';exitBackfill();return;
+    $('#msg').value='';draftText='';exitBackfill();return;
   }
   if(/(补录|补充|补一下|补上|补).{0,6}昨天|昨天.{0,6}(补录|补充|补一下|补上|没记|漏了|的数据|的记录)/.test(text)){
     backfillDate=yesterdayStr();sessionStorage.setItem('rainy-backfill',backfillDate);
-    $('#msg').value='';render();
+    $('#msg').value='';draftText='';render();
     toast('好，接下来发的食物和体重都记到昨天');
     return;
   }
@@ -1659,11 +1894,11 @@ async function sendChatText(text){
     created_at:new Date().toISOString(),_pending:true};
   optimisticChats.set(clientId,m);mergeOptimistic();render();
   const v=document.getElementById('view');if(v)requestAnimationFrame(()=>{v.scrollTop=v.scrollHeight});
-  const inp=document.getElementById('msg');if(inp){inp.value='';document.getElementById('sendBtn')?.classList.remove('show')}
+  const inp=document.getElementById('msg');if(inp){inp.value='';draftText='';document.getElementById('sendBtn')?.classList.toggle('show',pendingPhotos.length>0)}
   await postChat(clientId);
 }
 async function postChat(clientId){
-  const m=optimisticChats.get(clientId);if(!m||m._sending)return;m._sending=true;m._pending=true;m._failed=false;render();
+  const m=optimisticChats.get(clientId);if(!m||m._sending)return;m._sending=true;m._pending=true;m._failed=false;render();startCorrectionForSupplement(m.content);
   try{
     const res=await api('/api/chat',{method:'POST',body:JSON.stringify({text:m.content,clientId,date:recordDate(),time:timeStr(),mealType:mealTypeByHour(+shParts().hour)})});
     if(window.__deletedClientIds&&window.__deletedClientIds.has(clientId)){optimisticChats.delete(clientId);
@@ -1674,7 +1909,7 @@ async function postChat(clientId){
 function retryChat(clientId){postChat(clientId)}
 async function sendMealText(text){
   const clientId=addOptimistic(null,text);
-  const inp=document.getElementById('msg');if(inp){inp.value='';document.getElementById('sendBtn')?.classList.remove('show')}
+  const inp=document.getElementById('msg');if(inp){inp.value='';draftText='';document.getElementById('sendBtn')?.classList.toggle('show',pendingPhotos.length>0)}
   await postOptimistic(clientId);
 }
 let pendingPureText='';
@@ -1734,8 +1969,7 @@ function closeCamera(){
   document.getElementById('cameraOverlay')?.remove();
 }
 async function shootPhoto(){
-  if(!beginSend('photo:'+Date.now()))return;
-  try{await shootPhotoInner()}finally{endSend()}
+  await shootPhotoInner();
 }
 async function shootPhotoInner(){
   const v=document.getElementById('cameraVideo');
@@ -1744,27 +1978,14 @@ async function shootPhotoInner(){
   c.width=v.videoWidth;c.height=v.videoHeight;
   c.getContext('2d').drawImage(v,0,0,c.width,c.height);
   const dataUrl=c.toDataURL('image/jpeg',.92);
-  const text=$('#msg')?$('#msg').value.trim():'';
   closeCamera();
-  const clientId=addOptimistic(dataUrl,text); // 本地预览即时上屏，不等上传
-  const inp=document.getElementById('msg');if(inp){inp.value='';document.getElementById('sendBtn')?.classList.remove('show')}
-  const om=optimisticMeals.get(clientId);if(om)om._dataUrl=dataUrl;
-  await postOptimistic(clientId);
+  addPendingPhotos([{url:dataUrl,dataUrl}]); // 先预览，可配文字一起发送
 }
 async function sendPhotos(input){
-  if(sendingNow){input.value='';return}
-  if(!beginSend('photos:'+Date.now())){input.value='';return}
-  try{await sendPhotosInner(input)}finally{endSend()}
-}
-async function sendPhotosInner(input){
   const files=[...input.files];input.value='';
   if(!files.length)return;
   closeSheet();closeCamera();
-  const text=$('#msg')?$('#msg').value.trim():'';
-  const clientIds=files.map((f,i)=>addOptimistic(URL.createObjectURL(f),i===0?text:'')); // 全部即时上屏
-  const inp=document.getElementById('msg');if(inp){inp.value='';document.getElementById('sendBtn')?.classList.remove('show')}
-  clientIds.forEach((cid,i)=>{const om=optimisticMeals.get(cid);if(om)om._file=files[i]});
-  for(const cid of clientIds)await postOptimistic(cid);
+  addPendingPhotos(files.map(f=>({url:URL.createObjectURL(f),file:f}))); // 先预览，可配文字一起发送
 }
 function compress(file){return new Promise(res=>{
   const img=new Image();img.onload=()=>{
@@ -2017,9 +2238,17 @@ async function delMeal(id){delPair('meal',id,null)}
       e.preventDefault();e.stopPropagation();window.__swipeJustEnded=0}
   },true);
 })();
+function recordDayLabel(date){
+  if(!date||date===todayStr())return '今天';
+  if(date===yesterdayStr())return '昨天';
+  const wk='日一二三四五六'[new Date(date+'T12:00:00Z').getUTCDay()];
+  return `周${wk}（${+date.slice(5,7)}月${+date.slice(8,10)}日）`;
+}
 async function confirmMeal(id){
+  const m=diary().meals.find(x=>x.id===id);
   await api('/api/meals/'+id,{method:'PATCH',body:JSON.stringify({confirm:true})});
-  await loadState();toast('已确认，计入今天');
+  await loadState();
+  toast(m&&m.date!==todayStr()?`已确认，计入${recordDayLabel(m.date)}${m.mealType||''}`:'已确认，计入今天');
 }
 /* edit-kb-visible:start 修改框聚焦时滚到键盘上方（含确认按钮） */
 function ensureEditVisible(el){
@@ -2083,12 +2312,11 @@ async function saveEdit(id,n){
   if(!items.length){toast('至少留一样食物');return}
   captureChatAnchor('[data-pair-reply="meal:'+id+'"]');
   if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
-  /* 当前回答框立刻变正在重新估算，估算完同一框回填新热量 */
-  m.items=items.map(i=>({...i,kcal:0,protein:0,carbs:0,fat:0,fiber:0}));
-  m.totals={kcal:0,protein:0,carbs:0,fat:0,fiber:0};m.status='pending';render();
+  /* 只回退改动的那部分：删字→正在修改→重新估算后回填同一框，其余不动 */
+  startCorrectionForEdit(m,items);render();runCorrections();
   try{
     await api('/api/meals/'+id,{method:'PATCH',body:JSON.stringify({reestimate:true,items})});
-  }catch(e){await loadState();toast('没改成功，再试一次');return}
+  }catch(e){correctionAnims.delete(id);await loadState();toast('没改成功，再试一次');return}
   await loadState();
 }
 function renderWeight(d){
@@ -2197,12 +2425,12 @@ function renderHistory(d){
     ${calLoadingDay===calDay?'<div class="pull-load loading"><span class="pull-spin"></span><span class="pull-text">正在加载这一天…</span></div>':''}
     ${(()=>{const ev=[...dayMeals(d,calDay).map((m,i)=>({t:m.time||'00:00',i,h:mealHTML(d,m,true,true)})),
       ...d.weights.filter(w=>w.source==='chat'&&w.date===calDay).map((w,i)=>({t:'08:00',i:5000+i,h:weightPairHTML(d,w)})),
-      ...(d.messages||[]).filter(x=>((x.role==='user'&&x.kind==='chat')||((x.author==='agent'||x.author==='rainy')&&x.kind==='text'&&x.content&&!/^\d{4}-\d{2}-\d{2}$/.test(x.ref_id||'')))&&msgDate(x)===calDay)
+      ...(d.messages||[]).filter(x=>(((x.role==='user'&&x.kind==='chat'&&!isMergedSupplement(d,x)))||((x.author==='agent'||x.author==='rainy')&&x.kind==='text'&&x.content&&!/^\d{4}-\d{2}-\d{2}$/.test(x.ref_id||'')))&&msgDate(x)===calDay)
         .map((x,i)=>{const lt={date:msgDate(x),time:msgTime(x)};
           if(x.role==='user'){const linkedMeal=((d.messages||[]).find(a=>a.kind==='meal-chat'&&a.content===x.id)||{}).ref_id;
-            return{t:lt.time,i:10000+i,h:`<div class="msg me" data-pair="chat:${x.id}"${linkedMeal?` data-pair-also="meal:${linkedMeal}"`:''}${readOnly()?'':' data-swipe="1"'}><div class="bubble">${esc(x.content)}<div class="meta"><span>${lt.time}</span>${readOnly()?'':`<span style="cursor:pointer" onclick="delPair('chat','${x.id}',this)">删除</span>`}</div></div></div>`}}
-          return{t:lt.time,i:10000+i,h:`<div class="msg them"${x.ref_id?` data-pair-reply="${/^\d{4}-\d{2}-\d{2}$/.test(x.ref_id)?'weight':'chat'}:${x.ref_id}"`:''}>${RAINY_SVG}<div class="bubble"><div class="sub">${AGENT_NAME} · AI 助手</div>${esc(x.content)}</div></div>`}})];
-      return ev.sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:a.i-b.i).map(e=>e.h).join('')})()
+            return{t:lt.time,s:x.created_at||'',i:10000+i,h:`<div class="msg me" data-pair="chat:${x.id}"${linkedMeal?` data-pair-also="meal:${linkedMeal}"`:''}${readOnly()?'':' data-swipe="1"'}><div class="bubble">${esc(x.content)}<div class="meta"><span>${lt.time}</span>${readOnly()?'':`<span style="cursor:pointer" onclick="delPair('chat','${x.id}',this)">删除</span>`}</div></div></div>`}}
+          return{t:lt.time,s:x.created_at||'',i:10000+i,h:`<div class="msg them"${x.ref_id?` data-pair-reply="${/^\d{4}-\d{2}-\d{2}$/.test(x.ref_id)?'weight':'chat'}:${x.ref_id}"`:''}>${RAINY_SVG}<div class="bubble"><div class="sub">${AGENT_NAME} · AI 助手</div>${esc(x.content)}</div></div>`}})];
+      return ev.sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:(a.s||'')<(b.s||'')?-1:(a.s||'')>(b.s||'')?1:a.i-b.i).map(e=>e.h).join('')})()
       ||(calLoadingDay===calDay?'':'<div class="emptycard"><b>这天没有记录</b></div>')}`;
 }
 function moveMonth(n){const[y,mo]=calMonth.split('-').map(Number);const d=new Date(y,mo-1+n,1);
@@ -2362,7 +2590,7 @@ function logout(){/* 立刻回登录注册页，退出接口后台跑；再次�
     try{localStorage.setItem('rainy-identities-v1',JSON.stringify(identities))}catch(e){}}).catch(()=>{})}
 setInterval(()=>{if(S&&document.visibilityState==='visible'&&view!=='chat'&&!window.__pairAnimating)loadState().catch(()=>{})},60000);
 let chatSig='',chatPolling=false;
-function stateSig(){try{const d=diary();return JSON.stringify([d.meals.map(m=>[m.id,m.status,m.comment,(m.items||[]).length]),(d.messages||[]).map(x=>x.id),d.weights.length])}catch(e){return ''}}
+function stateSig(){try{const d=diary();return JSON.stringify([d.meals.map(m=>[m.id,m.status,m.comment,m.mealType,(m.items||[]).map(i=>i.name+i.grams+i.kcal).join(',')]),(d.messages||[]).map(x=>x.id),d.weights.length])}catch(e){return ''}}
 let lastVersion=null;
 async function pollChat(){if(chatPolling||!S||document.visibilityState!=='visible'||view!=='chat'||window.__pairAnimating||window.__loadingOlder)return;chatPolling=true;
   try{
@@ -2371,14 +2599,14 @@ async function pollChat(){if(chatPolling||!S||document.visibilityState!=='visibl
       if(ver.v===lastVersion)return;
       lastVersion=ver.v;
     }
-    const ns=await api('/api/state');const old=S;S=ns;preserveOlder(old,S);mergeOptimistic();const sig=stateSig();
+    const ns=await api('/api/state');const old=S;S=ns;detectCorrections(old,ns);preserveOlder(old,S);mergeOptimistic();const sig=stateSig();
     if(sig!==chatSig){chatSig=sig;const inp=document.getElementById('msg');const val=inp?inp.value:'';const foc=document.activeElement===inp;
       const v0=document.getElementById('view');
       const anchored=!!(window.chatAnchorActive&&chatAnchorActive());
       const nearBottom=!anchored&&(!v0||v0.scrollHeight-v0.scrollTop-v0.clientHeight<320);
       const keepTop=v0?v0.scrollTop:null;
       if(!nearBottom&&keepTop!=null)window.__keepScrollTop=keepTop;
-      render();const ni=document.getElementById('msg');if(ni&&val){ni.value=val;document.getElementById('sendBtn')?.classList.toggle('show',true);if(foc)ni.focus()}
+      render();runCorrections();const ni=document.getElementById('msg');if(ni){if(val)ni.value=val;document.getElementById('sendBtn')?.classList.toggle('show',!!val||pendingPhotos.length>0);if(foc)ni.focus()}
       const v=document.getElementById('view');
       if(v)requestAnimationFrame(()=>{if(window.restoreChatAnchor&&restoreChatAnchor())return;
         v.scrollTop=nearBottom?v.scrollHeight:(keepTop??v.scrollTop)});
