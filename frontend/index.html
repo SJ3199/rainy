@@ -2542,6 +2542,7 @@ function renderTrend(d){
   <div class="sub trend-legend" style="margin-top:9px;display:flex;gap:16px"><span><span style="display:inline-block;width:14px;height:14px;border-radius:5px;background:#1599dc;vertical-align:-2px"></span> 没超过预算</span><span><span style="display:inline-block;width:14px;height:14px;border-radius:5px;background:#ff7a59;vertical-align:-2px"></span> 超过预算</span></div>`
   :'<div class="trend-text" style="margin-top:14px">记下第一餐，这里就会出现每天的热量。</div>'}</div>`;
 }
+async function restoreDay(date){try{const r=await api('/api/restore-day',{method:'POST',body:JSON.stringify({date})});const n=(r.meals||0)+(r.weights||0)+(r.messages||0);await loadState();await fetchRange(date,date);render();toast(n?'已恢复这一天的 '+n+' 条记录':'这一天没有可恢复的记录')}catch(e){toast(e.message||'恢复失败，再试一次')}}
 function renderHistory(d){
   const [y,mo]=calMonth.split('-').map(Number);
   const first=new Date(y,mo-1,1),startDay=(first.getDay()+6)%7,daysIn=new Date(y,mo,0).getDate();
@@ -2559,6 +2560,7 @@ function renderHistory(d){
       <button class="btn ghost small" onclick="moveMonth(1)">›</button></div>
     <div class="cal">${cells}</div></div>
     <div class="daylabel">${calDay}${w?' · '+w.kg.toFixed(1)+'kg':''}</div>
+    ${readOnly()?'':`<button class="btn" style="display:block;width:100%;margin:0 auto 14px;padding:14px 18px;font-size:calc(17px*var(--font-scale,.8421));font-weight:800" onclick="restoreDay('${calDay}')">恢复 ${Number(calDay.slice(5,7))}月${Number(calDay.slice(8))}日当天记录</button>`}
     ${calLoadingDay===calDay?'<div class="pull-load loading"><span class="pull-spin"></span><span class="pull-text">正在加载这一天…</span></div>':''}
     ${(()=>{const ev=[...dayMeals(d,calDay).map((m,i)=>({t:m.time||'00:00',i,h:mealHTML(d,m,true,true)})),
       ...d.weights.filter(w=>w.source==='chat'&&w.date===calDay).map((w,i)=>({t:'08:00',i:5000+i,h:weightPairHTML(d,w)})),
