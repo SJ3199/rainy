@@ -2559,7 +2559,7 @@ function renderHistory(d){
       <button class="btn ghost small" onclick="moveMonth(-1)">‹</button><b style="font-size:calc(22px*var(--font-scale,.8421))">${y}年${mo}月</b>
       <button class="btn ghost small" onclick="moveMonth(1)">›</button></div>
     <div class="cal">${cells}</div>
-    ${readOnly()?'':`<div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn ghost small" onclick="restoreDay('${calDay}')">恢复当天</button></div>`}</div>
+    ${readOnly()?'':`<div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn ghost small" onclick="restoreDay('${calDay}')">恢复</button></div>`}</div>
     <div class="daylabel">${calDay}${w?' · '+w.kg.toFixed(1)+'kg':''}</div>
     ${calLoadingDay===calDay?'<div class="pull-load loading"><span class="pull-spin"></span><span class="pull-text">正在加载这一天…</span></div>':''}
     ${(()=>{const ev=[...dayMeals(d,calDay).map((m,i)=>({t:m.time||'00:00',i,h:mealHTML(d,m,true,true)})),
