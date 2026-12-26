@@ -497,7 +497,11 @@ body.kb-open .toast{bottom:308px}
 .bottomnav .rainy-nav .rainy-ic{width:48px;height:60px;margin:0 auto -2px;
 display:flex;align-items:flex-end;justify-content:center;overflow:visible;
 pointer-events:none;background:transparent;filter:none;box-shadow:none}
-.bottomnav .rainy-nav .rainy-ic video{display:block;width:100%;height:100%;
+.bottomnav .rainy-nav /* iOS Safari 透明动画图：与视频同尺寸同位置，无黑背景 */
+img.gate-rainy-video{object-fit:contain;background:transparent}
+.rainy-ic img{display:block;width:100%;height:100%;object-fit:contain;object-position:50% 100%;background:transparent;pointer-events:none}
+.rainy-big img.rainy-alpha-img{width:100%;display:block;object-fit:contain;background:transparent;animation:none}
+.rainy-ic video{display:block;width:100%;height:100%;
 object-fit:contain;object-position:50% 100%;background:transparent;
 pointer-events:none}
 .bottomnav .rainy-nav.on .rainy-ic{width:48px;height:60px;margin-bottom:-2px;
@@ -968,10 +972,17 @@ ASSETS.islandHome='/assets/e621e0a466e8.webp';
 ASSETS.gear='/assets/eadab425cb1c.webp';ASSETS.back='/assets/8ac7f0d728c5.webp';
 ASSETS.rainyVideo='/assets/2cc1c42a03cc.webm';
 ASSETS.rainyVideoFast='/assets/a85038a50796.webm';
+ASSETS.rainySafari='/assets/565da65c2be0.webp';
 ASSETS.rainyFinal='/assets/ec18e26b07ab.webp';
 ASSETS.deletePeek='/assets/0e72f84f78f5.webp';
 ASSETS.clayDigits={"coral":{"0":"/assets/9b879d5b4686.webp","1":"/assets/c29eef209b44.webp","2":"/assets/7f7a6b127fa4.webp","3":"/assets/526c096ce5f6.webp","4":"/assets/ce888b81cfd7.webp","5":"/assets/b5ef0392c3fc.webp","6":"/assets/0593f2a27311.webp","7":"/assets/f2e6875fa316.webp","8":"/assets/7b13875e382e.webp","9":"/assets/9c198756cefa.webp",".":"/assets/6a899ec4d2bd.webp"}};
 const RAINY_SVG=`<img class="avatar" src="${ASSETS.avatar}" alt="Rainy">`;
+/* Safari（含 iOS 全部浏览器）丢弃 WebM 透明通道，改用透明动画 WebP */
+const RAINY_ALPHA_IMG=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Safari/.test(navigator.userAgent)&&!/Chrome|Chromium|CriOS|FxiOS|EdgiOS|OPiOS/.test(navigator.userAgent));
+function rainyAnimHTML(cls,label){return RAINY_ALPHA_IMG
+  ?`<img class="${cls} rainy-alpha-img" src="${ASSETS.rainySafari}" alt="${label}">`
+  :`<video class="${cls}" src="${ASSETS.rainyVideo}" autoplay muted loop playsinline preload="auto" aria-label="${label}"></video>`}
+
 
 /* smooth-home: 持久层初始化 + 图标预解码，切换时零解码等待 */
 let rainyNavVideo=null;
@@ -989,9 +1000,10 @@ function initLayers(){
     hb.addEventListener(t,()=>clearTimeout(pressT)));
   /* Rainy 导航视频节点只建一次：render 重建导航时把同一节点移进新槽位，
      不重解码、不从头播，切换不闪。 */
-  rainyNavVideo=document.createElement('video');
-  rainyNavVideo.muted=true;rainyNavVideo.loop=true;
-  rainyNavVideo.playsInline=true;rainyNavVideo.preload='none';
+  rainyNavVideo=document.createElement(RAINY_ALPHA_IMG?'img':'video');
+  if(RAINY_ALPHA_IMG){rainyNavVideo.alt='Rainy';rainyNavVideo.pause=()=>{};rainyNavVideo.play=()=>Promise.resolve()}
+  else{rainyNavVideo.muted=true;rainyNavVideo.loop=true;rainyNavVideo.playsInline=true}
+  rainyNavVideo.preload='none';
   rainyNavVideo.setAttribute('aria-hidden','true');
     const pre=()=>{if(!document.body.dataset.view)return;[ASSETS.avatar,ASSETS.gear,ASSETS.back,ASSETS.camera,
     ASSETS.trend,ASSETS.scale,ASSETS.calendar,ASSETS.food,ASSETS.islandHome]
@@ -1005,7 +1017,7 @@ function syncLayers(){
   if(view==='home'){clearTimeout(bgPauseTimer);if(!hv.poster)hv.poster=ASSETS.islandHome;if(!hv.src){hv.preload='auto';hv.src=ASSETS.islandVideo}hv.play().catch(()=>{})}
   else{clearTimeout(bgPauseTimer);bgPauseTimer=setTimeout(()=>hv.pause(),650)}
   const slot=document.querySelector('.bottomnav .rainy-ic');
-  if(slot&&rainyNavVideo){if(!rainyNavVideo.src){rainyNavVideo.preload='auto';rainyNavVideo.src=ASSETS.rainyVideo}
+  if(slot&&rainyNavVideo){if(!rainyNavVideo.src){rainyNavVideo.preload='auto';rainyNavVideo.src=RAINY_ALPHA_IMG?ASSETS.rainySafari:ASSETS.rainyVideo}
     if(rainyNavVideo.parentNode!==slot)slot.appendChild(rainyNavVideo);
     if(view==='home')rainyNavVideo.pause();
     else rainyNavVideo.play().catch(()=>{});
@@ -1161,16 +1173,18 @@ function renderGate(){
   gateStep=0;gateData={};gateName='';selIdentity=null;
   $('#app').style.paddingTop='';
   $('#app').innerHTML=`<div class="gate">
-    <video class="gate-rainy-video" id="gateRainyVideo" src="${ASSETS.rainyVideo}"
+    ${RAINY_ALPHA_IMG
+      ?`<img class="gate-rainy-video rainy-alpha-img" id="gateRainyVideo" src="${ASSETS.rainySafari}" alt="Rainy 打招呼">`
+      :`<video class="gate-rainy-video" id="gateRainyVideo" src="${ASSETS.rainyVideo}"
       poster="${ASSETS.rainyGateHd}" autoplay muted loop playsinline
-      preload="auto" aria-label="Rainy 打招呼"></video>
+      preload="auto" aria-label="Rainy 打招呼"></video>`}
     <div class="gate-chat" id="gateCard"></div>
     <p class="gate-intro">好好吃饭 慢慢变轻</p>
   </div>`;
   /* 注册页小人循环动画：EdgeOne 快，直接播高清透明视频，海报先占位不空白 */
   {const gv=document.querySelector('#gateRainyVideo');
    if(gv){gv.play?.().catch(()=>{});
-     gv.onerror=()=>{gv.onerror=null;gv.src=ASSETS.rainyVideoFast;gv.play?.().catch(()=>{})};}}
+     if(!RAINY_ALPHA_IMG)gv.onerror=()=>{gv.onerror=null;gv.src=ASSETS.rainyVideoFast;gv.play?.().catch(()=>{})};}}
   {
     /* 利用输入名字/注册的等待时间后台预加载内屏岛屿背景视频与图标 */
     let innerStarted=false;
@@ -1605,7 +1619,7 @@ function bottomNavHTML(){
     ${item('trend',ASSETS.trend,'趋势')}
   </nav>`;
 }
-function rainyVideoHTML(){return `<video src="${ASSETS.rainyVideo}" autoplay muted loop playsinline preload="auto" aria-label="Rainy"></video>`}
+function rainyVideoHTML(){return rainyAnimHTML('','Rainy')}
 function clayNum(value,color){
   return `<span class="heronum${String(value).replace('.','').length>=4?' long':''}" role="img" aria-label="${value}">`+
     String(value).split('').map(ch=>ASSETS.clayDigits.coral[ch]
