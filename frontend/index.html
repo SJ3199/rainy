@@ -1027,34 +1027,42 @@ initLayers();
 let S=null, view='home';
 const optimisticMeals=new Map();
 const optimisticChats=new Map(); // clientId -> 本地先上屏的闲聊消息
-let sendingNow=false,lastSentKey='',lastSentAt=0;
+let lastSentKey='',lastSentAt=0;
 function beginSend(key){const now=Date.now();
-  if(sendingNow)return false;
   if(key&&key===lastSentKey&&now-lastSentAt<3000)return false; // 连点同内容去重
-  sendingNow=true;lastSentKey=key||'';lastSentAt=now;
-  const b=document.getElementById('sendBtn');if(b){b.disabled=true;b.style.opacity=.45}
+  lastSentKey=key||'';lastSentAt=now;
   return true}
-function endSend(){sendingNow=false;const b=document.getElementById('sendBtn');if(b){b.disabled=false;b.style.opacity=''}} // clientId -> 本地先上屏的餐（不等上传）
+/* 发送队列：上一条还在上传/等待落库时，下一条照样点发送，
+   立即上屏标「排队中」，上一条发完自动逐条发，顺序不乱、输入框不锁 */
+const sendQueue=[];let sendQueueRunning=false;
+function sendBusy(){return sendQueueRunning||sendQueue.length>0}
+function enqueueSend(task){sendQueue.push(task);pumpSendQueue()}
+async function pumpSendQueue(){if(sendQueueRunning)return;sendQueueRunning=true;
+  try{while(sendQueue.length){const task=sendQueue.shift();
+    try{await task()}catch(e){/* 单条失败已在气泡上标重试，不堵后面的队列 */}}}
+  finally{sendQueueRunning=false;if(sendQueue.length)pumpSendQueue()}}
 function sentMsOf(x){const raw=x&&(x.createdAt||x.created_at);let t=raw?new Date(String(raw).replace(' ','T')).getTime():NaN;
   if(isNaN(t)&&x&&x.date)t=new Date(x.date+'T'+(x.time||'00:00')+':00+08:00').getTime();
   return isNaN(t)?0:t}
-function optimisticNow(){let latest=0;
+let lastOptimisticMs=0;
+function optimisticNow(){let latest=lastOptimisticMs;
   if(S&&S.own){for(const m of S.own.meals||[])latest=Math.max(latest,sentMsOf(m));
     for(const x of S.own.messages||[])latest=Math.max(latest,sentMsOf(x))}
-  return new Date(Math.max(Date.now(),latest+1)).toISOString()}
+  lastOptimisticMs=Math.max(Date.now(),latest+1);
+  return new Date(lastOptimisticMs).toISOString()}
 function mergeOptimistic(){if(!S||!S.own)return;
   for(const [cid,m] of optimisticMeals){
-    const srv=S.own.meals.find(x=>x.clientId===cid);
+    const srv=S.own.meals.find(x=>x.clientId===cid&&x.id!==m.id);
     if(srv){if(!srv.text&&m.text){srv.text=m.text;
         if(!m._textRestored){m._textRestored=true;
           api('/api/meals/'+srv.id,{method:'PATCH',body:JSON.stringify({text:m.text})}).catch(()=>{})}}
-      optimisticMeals.delete(cid);if(m.photoUrl&&m.photoUrl.startsWith('blob:'))URL.revokeObjectURL(m.photoUrl)}
+      optimisticMeals.delete(cid);persistOutbox();if(m.photoUrl&&m.photoUrl.startsWith('blob:'))URL.revokeObjectURL(m.photoUrl)}
     else if(!S.own.meals.some(x=>x.id===m.id))S.own.meals.push(m);
   }
   S.own.meals.sort((a,b)=>sentMsOf(a)-sentMsOf(b));
   S.own.messages=S.own.messages||[];
   for(const [cid,m] of optimisticChats){
-    if(S.own.messages.some(x=>x.ref_id===cid))optimisticChats.delete(cid);
+    if(S.own.messages.some(x=>x.ref_id===cid&&x.id!==m.id)){optimisticChats.delete(cid);persistOutbox()}
     else if(!S.own.messages.some(x=>x.id===m.id))S.own.messages.push(m);
   }
 }
@@ -1066,9 +1074,93 @@ function captureDraft(){if(window.__draftHold)return draftText;
   try{draftText?sessionStorage.setItem('rainy-draft',draftText):sessionStorage.removeItem('rainy-draft')}catch(e){}
   return draftText}
 function clearDraft(){draftText='';try{sessionStorage.removeItem('rainy-draft')}catch(e){}
-  const i=document.getElementById('msg');if(i)i.value=''}
+  const i=document.getElementById('msg');if(i)i.value='';persistOutbox()}
+/* 本地发件箱：发送中/排队中/失败/草稿刷新不丢。IndexedDB 存照片
+   dataUrl（相机图）或压缩后的 dataUrl（相册图，选图时即预压缩），
+   按用户隔离；刷新后恢复上屏，未落库的按原顺序自动续发，
+   同 clientId 服务端防重，不重复计入；成功落库/删除后清副本。 */
+const outboxWeights=[];let outboxRestoredFor='',outboxRestoringFor='',outboxPersistTimer=0,outboxWriteChain=Promise.resolve();
+function idbOutbox(mode,fn){return new Promise((res,rej)=>{try{const rq=indexedDB.open('rainy-outbox-v1',1);
+  rq.onupgradeneeded=()=>{rq.result.createObjectStore('kv')};
+  rq.onerror=()=>rej(rq.error);
+  rq.onsuccess=()=>{const db=rq.result,tx=db.transaction('kv',mode);let out;
+    try{out=fn(tx.objectStore('kv'))}catch(e){db.close();rej(e);return}
+    tx.oncomplete=()=>{db.close();res(out&&out.result)};
+    tx.onerror=()=>{db.close();rej(tx.error)}};
+}catch(e){rej(e)}})}
+async function photoToStored(p){if(!p)return null;
+  if(p.dataUrl)return{dataUrl:p.dataUrl};
+  if(p.file){try{const d=await compress(p.file);p.dataUrl=d;return{dataUrl:d}}catch(e){return{blob:p.file}}}
+  if(p.url&&String(p.url).startsWith('data:'))return{dataUrl:p.url};
+  return null}
+async function storedToPhoto(s){if(!s)return null;
+  if(s.dataUrl)return{id:crypto.randomUUID(),url:s.dataUrl,dataUrl:s.dataUrl};
+  if(s.blob)return{id:crypto.randomUUID(),url:URL.createObjectURL(s.blob),file:s.blob};
+  return null}
+function persistOutbox(){clearTimeout(outboxPersistTimer);
+  outboxPersistTimer=setTimeout(()=>{outboxWriteChain=outboxWriteChain.then(writeOutbox).catch(()=>{})},60)}
+async function writeOutbox(){const uid=S&&S.me&&S.me.id;
+  if(!uid||outboxRestoredFor!==uid)return; /* 还没恢复完不写，免得空状态覆盖未发副本 */
+  const meals=[];
+  for(const m of optimisticMeals.values()){
+    const photos=[];for(const p of(m._photos||[])){const s=await photoToStored(p);if(s)photos.push(s)}
+    if(!photos.length&&m._dataUrl)photos.push({dataUrl:m._dataUrl});
+    meals.push({clientId:m.clientId,date:m.date,time:m.time,createdAt:m.createdAt,mealType:m.mealType,
+      text:m.text,status:m.status==='failed'?'failed':'pending',queued:!!m._queued,photos})}
+  const chats=[...optimisticChats.values()].map(m=>({clientId:m.clientId,content:m.content,
+    created_at:m.created_at,failed:!!m._failed,queued:!!m._queued}));
+  const draftPhotos=[];for(const p of pendingPhotos){const s=await photoToStored(p);if(s)draftPhotos.push(s)}
+  const rec={meals,chats,weights:[...outboxWeights],draftText,draftPhotos,at:Date.now()};
+  try{await idbOutbox('readwrite',st=>st.put(rec,'outbox:'+uid))}
+  catch(e){try{localStorage.setItem('rainy-outbox:'+uid,JSON.stringify(
+    {...rec,meals:meals.map(m=>({...m,photos:[]})),draftPhotos:[]}))}catch(_){}}}
+async function readOutbox(uid){
+  try{const r=await idbOutbox('readonly',st=>st.get('outbox:'+uid));if(r)return r}catch(e){}
+  try{return JSON.parse(localStorage.getItem('rainy-outbox:'+uid)||'null')}catch(e){return null}}
+async function restoreOutbox(){const uid=S&&S.me&&S.me.id;
+  if(!uid||outboxRestoredFor===uid||outboxRestoringFor===uid)return;
+  outboxRestoringFor=uid;
+  const rec=await readOutbox(uid);
+  const resume=[]; /* [发送时间, 续发函数]，餐/闲聊/体重按原顺序 */
+  if(rec){
+    if(!pendingPhotos.length&&rec.draftPhotos&&rec.draftPhotos.length)
+      for(const s of rec.draftPhotos){const p=await storedToPhoto(s);if(p)pendingPhotos.push(p)}
+    if(!draftText&&rec.draftText)draftText=rec.draftText;
+    for(const f of rec.meals||[]){
+      if(optimisticMeals.has(f.clientId)||(window.__deletedClientIds&&__deletedClientIds.has(f.clientId)))continue;
+      const photos=[];for(const s of f.photos||[]){const p=await storedToPhoto(s);if(p)photos.push(p)}
+      optimisticMeals.set(f.clientId,{id:'local-'+f.clientId,clientId:f.clientId,date:f.date,time:f.time,
+        createdAt:f.createdAt,mealType:f.mealType,text:f.text||'',
+        photoUrl:photos.length?photos[0].url:null,photoUrls:photos.map(p=>p.url),
+        _photos:photos.length?photos:null,_queued:f.status!=='failed',
+        status:f.status==='failed'?'failed':'pending',items:[],comment:'',
+        totals:{kcal:0,protein:0,carbs:0,fat:0,fiber:0}});
+      if(f.status!=='failed')resume.push([f.createdAt||'',()=>postOptimistic(f.clientId)])}
+    for(const f of rec.chats||[]){
+      if(optimisticChats.has(f.clientId)||(window.__deletedClientIds&&__deletedClientIds.has(f.clientId)))continue;
+      optimisticChats.set(f.clientId,{id:'local-'+f.clientId,clientId:f.clientId,role:'user',author:'user',
+        kind:'chat',ref_id:f.clientId,content:f.content,created_at:f.created_at,
+        _pending:!f.failed,_failed:!!f.failed,_queued:!f.failed});
+      if(!f.failed)resume.push([f.created_at||'',()=>postChat(f.clientId)])}
+    for(const w of rec.weights||[]){outboxWeights.push(w);resume.push([w.at||'',()=>sendQueuedWeight(w)])}
+  }
+  mergeOptimistic(); /* 已落库的与服务端记录合并去重，不重复显示 */
+  outboxRestoredFor=uid;outboxRestoringFor='';
+  render();persistOutbox();
+  resume.sort((a,b)=>String(a[0])<String(b[0])?-1:1);
+  for(const[,fn]of resume)enqueueSend(fn); /* post* 内部查乐观表，已合并/已删的自动跳过 */
+}
+async function sendQueuedWeight(w){if(!outboxWeights.includes(w))return;
+  try{await saveWeight(w.kg,w.date,'chat');
+    const i=outboxWeights.indexOf(w);if(i>=0)outboxWeights.splice(i,1);persistOutbox()}
+  catch(e){persistOutbox();toast('体重没发出去，刷新后会自动再发')}}
+function queueWeight(kg,date){const w={kg,date,at:new Date().toISOString()};
+  outboxWeights.push(w);persistOutbox();enqueueSend(()=>sendQueuedWeight(w))}
+
 function addPendingPhotos(items){
   for(const it of items)pendingPhotos.push({id:crypto.randomUUID(),...it});
+  for(const p of pendingPhotos)if(p.file&&!p.dataUrl)photoToStored(p).then(()=>persistOutbox());
+  persistOutbox();
   if(view!=='chat')view='chat';
   render();
   const inp=document.getElementById('msg');if(inp)inp.focus();
@@ -1077,44 +1169,45 @@ function removePendingPhoto(id){
   const p=pendingPhotos.find(x=>x.id===id);
   if(p&&p.file&&p.url)URL.revokeObjectURL(p.url);
   pendingPhotos=pendingPhotos.filter(x=>x.id!==id);
-  render();
+  persistOutbox();render();
   const inp=document.getElementById('msg');if(inp)inp.focus();
 }
-async function sendPendingPhotos(text){
-  const photos=[...pendingPhotos];pendingPhotos=[];
+function sendPendingPhotos(text,photos,queued){
+  photos=photos&&photos.length?photos:[...pendingPhotos];pendingPhotos=[];
   window.__draftHold=true;clearDraft();
-  const cid=addOptimistic(photos[0].url,text,photos);
+  const cid=addOptimistic(photos[0].url,text,photos,queued);
   window.__draftHold=false;
-  await postOptimistic(cid);
+  enqueueSend(()=>postOptimistic(cid));
 }
-function addOptimistic(photoUrl,text,photos){
+function addOptimistic(photoUrl,text,photos,queued){
   const clientId=crypto.randomUUID();
   const m={id:'local-'+clientId,clientId,date:recordDate(),time:timeStr(),createdAt:optimisticNow(),mealType:mealTypeByHour(+shParts().hour),
     text:text||'',photoUrl:photoUrl||null,photoUrls:photos&&photos.length?photos.map(p=>p.url):(photoUrl?[photoUrl]:[]),
-    _photos:photos&&photos.length?photos:null,status:'pending',items:[],comment:'',totals:{kcal:0,protein:0,carbs:0,fat:0,fiber:0}};
-  optimisticMeals.set(clientId,m);mergeOptimistic();
+    _photos:photos&&photos.length?photos:null,_queued:!!queued,status:'pending',items:[],comment:'',totals:{kcal:0,protein:0,carbs:0,fat:0,fiber:0}};
+  optimisticMeals.set(clientId,m);mergeOptimistic();persistOutbox();
   if(view!=='chat')view='chat';
   render();
   const v=document.getElementById('view');if(v)requestAnimationFrame(()=>{v.scrollTop=v.scrollHeight});
   return clientId;
 }
-function dropOptimistic(clientId){const m=optimisticMeals.get(clientId);optimisticMeals.delete(clientId);
+function dropOptimistic(clientId){const m=optimisticMeals.get(clientId);optimisticMeals.delete(clientId);persistOutbox();
   if(m&&S&&S.own)S.own.meals=S.own.meals.filter(x=>x.id!==m.id);render()}
 function persistFailed(){try{const arr=[...optimisticMeals.values()].filter(m=>m.status==='failed'&&!m.photoUrl).map(m=>({clientId:m.clientId,date:m.date,time:m.time,createdAt:m.createdAt,mealType:m.mealType,text:m.text}));localStorage.setItem('rainy-failed',JSON.stringify(arr))}catch(e){}}
 function restoreFailed(){try{for(const f of JSON.parse(localStorage.getItem('rainy-failed')||'[]')){if(optimisticMeals.has(f.clientId))continue;optimisticMeals.set(f.clientId,{id:'local-'+f.clientId,...f,photoUrl:null,status:'failed',items:[],comment:'',totals:{kcal:0,protein:0,carbs:0,fat:0,fiber:0}})}}catch(e){}}
-function markFailed(clientId){const m=optimisticMeals.get(clientId);if(!m)return;m.status='failed';m._sending=false;mergeOptimistic();persistFailed();render();toast('没发出去，点消息重试')}
-async function postOptimistic(clientId){const m=optimisticMeals.get(clientId);if(!m||m._sending)return;m._sending=true;m.status='pending';render();if(!m._dataUrl&&!m._file)startCorrectionForSupplement(m.text);
+function markFailed(clientId){const m=optimisticMeals.get(clientId);if(!m)return;m.status='failed';m._sending=false;mergeOptimistic();persistFailed();persistOutbox();render();toast('没发出去，点消息重试')}
+async function postOptimistic(clientId){const m=optimisticMeals.get(clientId);if(!m||m._sending)return;m._sending=true;m._queued=false;m.status='pending';render();if(!m._dataUrl&&!m._file)startCorrectionForSupplement(m.text);
   try{let photoDataUrls=null;
     if(m._photos&&m._photos.length){photoDataUrls=[];for(const p of m._photos)photoDataUrls.push(p.dataUrl||await compress(p.file))}
     else{let u=m._dataUrl||null;if(!u&&m._file)u=await compress(m._file);photoDataUrls=u?[u]:null}
     const res=await api('/api/meals',{method:'POST',body:JSON.stringify({date:m.date,time:m.time,mealType:m.mealType,text:m.text,photoDataUrls,photoDataUrl:photoDataUrls?photoDataUrls[0]:null,clientId}),timeout:60000});
-    if(window.__deletedClientIds&&window.__deletedClientIds.has(clientId)){optimisticMeals.delete(clientId);
+    if(window.__deletedClientIds&&window.__deletedClientIds.has(clientId)){optimisticMeals.delete(clientId);persistOutbox();
       if(res&&res.id)await api('/api/pair/'+(res.chat?'chat':'meal')+'/'+res.id,{method:'DELETE'}).catch(()=>{})}
     else if(res&&(res.chat||res.duplicate)){dropOptimistic(clientId);
       if(res.duplicatePhoto)toast('这张发过啦，不重复计入')}
     persistFailed();await loadState();
   }catch(e){markFailed(clientId)}}
-function retryMeal(clientId){postOptimistic(clientId)}
+function retryMeal(clientId){const m=optimisticMeals.get(clientId);if(!m||m._sending||m._queued)return;
+  m._queued=sendBusy();m.status='pending';persistOutbox();render();enqueueSend(()=>postOptimistic(clientId))}
 let diaryKey='own', calMonth=todayStr().slice(0,7), calDay=todayStr(), selIdentity=null, identities=[];
 function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2200)}
 const API_BASE=location.hostname.endsWith('.github.io')?'https://rainy.deepeed.dpdns.org':'';
@@ -1591,12 +1684,12 @@ function runCorrections(){
     tick();
   }
 }
-function applyState(d){const oldS=S;S=d;if(oldS&&oldS.me&&d.me&&oldS.me.id!==d.me.id){for(const k in chatFromByKey)delete chatFromByKey[k];for(const k in chatHasOlderByKey)delete chatHasOlderByKey[k];if(typeof lastVersion!=='undefined')lastVersion=null}detectCorrections(oldS,S);preserveOlder(oldS,S);restoreFailed();mergeOptimistic();persistFailed();render();runCorrections();try{const s=JSON.stringify(S);if(s.length<1500000)localStorage.setItem('rainy-state-v1',s)}catch(e){}if(typeof stateSig==='function')chatSig=stateSig();
+function applyState(d){const oldS=S;S=d;if(oldS&&oldS.me&&d.me&&oldS.me.id!==d.me.id){for(const k in chatFromByKey)delete chatFromByKey[k];for(const k in chatHasOlderByKey)delete chatHasOlderByKey[k];if(typeof lastVersion!=='undefined')lastVersion=null}detectCorrections(oldS,S);preserveOlder(oldS,S);restoreFailed();mergeOptimistic();persistFailed();restoreOutbox();render();runCorrections();try{const s=JSON.stringify(S);if(s.length<1500000)localStorage.setItem('rainy-state-v1',s)}catch(e){}if(typeof stateSig==='function')chatSig=stateSig();
   const pair=new URLSearchParams(location.search).get('pair');
   if(pair){history.replaceState({},'',location.pathname);redeemPair(pair)}
 }
 async function loadState(){applyState(await api('/api/state'));const cf=chatFromByKey[diaryKey],d=diary();if(cf&&d&&d.windowFrom&&cf<d.windowFrom&&!window.__refreshingOlder){window.__refreshingOlder=true;try{const r=await fetchRange(cf,addDaysStr(d.windowFrom,-1));chatHasOlderByKey[diaryKey]=r.hasOlder;const v=document.getElementById('view');const top=v?v.scrollTop:null;if(top!=null)window.__keepScrollTop=top;render();setTimeout(()=>{window.__keepScrollTop=null},700)}catch(e){}finally{window.__refreshingOlder=false}}return;
-S=await api('/api/state');restoreFailed();mergeOptimistic();persistFailed();render();try{const s=JSON.stringify(S);if(s.length<1500000)localStorage.setItem('rainy-state-v1',s)}catch(e){}if(typeof stateSig==='function')chatSig=stateSig();
+S=await api('/api/state');restoreFailed();mergeOptimistic();persistFailed();restoreOutbox();render();try{const s=JSON.stringify(S);if(s.length<1500000)localStorage.setItem('rainy-state-v1',s)}catch(e){}if(typeof stateSig==='function')chatSig=stateSig();
   const pair=new URLSearchParams(location.search).get('pair');
   if(pair){history.replaceState({},'',location.pathname);redeemPair(pair)}
 }
@@ -1672,7 +1765,7 @@ function render(){
     <input type="file" id="fileCamera" accept="image/*" capture="environment" class="hidden" onchange="sendPhotos(this)">
     <input type="file" id="fileAlbum" accept="image/*" multiple class="hidden" onchange="sendPhotos(this)">
     <div class="inputwrap">
-      <input type="text" id="msg" value="${esc(draftText)}" placeholder="${pendingPhotos.length?'说说这张照片…':backfillDate?'补录昨天：食物或体重…':'吃了什么，或和 Rainy 聊聊…'}" oninput="draftText=this.value;try{sessionStorage.setItem('rainy-draft',draftText)}catch(e){}document.getElementById('sendBtn').classList.toggle('show',!!this.value.trim()||pendingPhotos.length>0)" oncompositionstart="draftComposing=true" oncompositionend="draftComposing=false;draftText=this.value;try{sessionStorage.setItem('rainy-draft',draftText)}catch(e){}document.getElementById('sendBtn').classList.toggle('show',!!this.value.trim()||pendingPhotos.length>0)" onkeydown="if(event.key==='Enter'&&!draftComposing)sendText()">
+      <input type="text" id="msg" value="${esc(draftText)}" placeholder="${pendingPhotos.length?'说说这张照片…':backfillDate?'补录昨天：食物或体重…':'吃了什么，或和 Rainy 聊聊…'}" oninput="draftText=this.value;try{sessionStorage.setItem('rainy-draft',draftText)}catch(e){}persistOutbox();document.getElementById('sendBtn').classList.toggle('show',!!this.value.trim()||pendingPhotos.length>0)" oncompositionstart="draftComposing=true" oncompositionend="draftComposing=false;draftText=this.value;try{sessionStorage.setItem('rainy-draft',draftText)}catch(e){}persistOutbox();document.getElementById('sendBtn').classList.toggle('show',!!this.value.trim()||pendingPhotos.length>0)" onkeydown="if(event.key==='Enter'&&!draftComposing)sendText()">
       <button class="sendbtn${draftText.trim()||pendingPhotos.length?' show':''}" id="sendBtn" onclick="sendText()" aria-label="发送">↑</button>
     </div>
   </div></div>`:''}${bottomNavHTML()}`;
@@ -2046,7 +2139,7 @@ function mealHTML(d,m,showReply=true,swipeReply=false,displayTime=''){
       return (showSup?`<div class="meal-text" style="margin-top:${m.photoUrl?8:0}px">${esc(sup)}</div>`:'')
         +(mt&&mt!==sup?`<div class="meal-text" style="margin-top:${m.photoUrl||showSup?4:0}px;${showSup?'opacity:.75;font-size:.92em':''}">${esc(mt)}</div>`:'')})()}
     <div class="meta"><span>${displayTime||m.time}</span><span class="mealtype" ${readOnly()?'':`onclick="cycleType('${m.id}')"`}>${m.mealType}</span>
-    ${m.status==='pending'&&!m.items.length?'<span>发送中…</span>':''}${m.status==='failed'?`<span style="color:#d64541;cursor:pointer;font-weight:700" onclick="retryMeal('${m.clientId}')">发送失败 · 点这里重试</span>`:''}
+    ${m._queued?'<span>排队中…</span>':m.status==='pending'&&!m.items.length?'<span>发送中…</span>':''}${m.status==='failed'?`<span style="color:#d64541;cursor:pointer;font-weight:700" onclick="retryMeal('${m.clientId}')">发送失败 · 点这里重试</span>`:''}
     ${readOnly()?'':`<span style="cursor:pointer" onclick="delPair('meal','${m.id}',this)">删除</span>`}</div>
   </div></div>`;
   let ca=correctionAnims.get(m.id);
@@ -2110,7 +2203,7 @@ function renderChat(d){
   $('#view').innerHTML=pullHtml+dates.map(date=>{
     const label=date===todayStr()?'今天':date===yesterdayStr()?'昨天':date;
     return `<div class="daylabel">${label}</div>
-    ${(()=>{const ms=d.meals.filter(m=>mealSentDT(m).date===date);const lastPending=[...ms].reverse().find(x=>x.status==='pending');
+    ${(()=>{const ms=d.meals.filter(m=>mealSentDT(m).date===date);const lastPending=[...ms].reverse().find(x=>x.status==='pending'&&!x._queued);
       /* 正常对话框严格按发送时间旧上新下（补录昨天的也留在今天发送顺序里）；
          记录日期只决定日历归纳。typing/分析回复紧跟该餐 */
       const ev=[...ms.map((m,i)=>{const st=mealSentDT(m);return{t:`${st.date} ${st.time}`,s:m.createdAt||'',i,h:mealHTML(d,m,m.status!=='pending'||(m.items&&m.items.length)||m===lastPending,false,st.time)}}),
@@ -2119,9 +2212,9 @@ function renderChat(d){
           .map((x,i)=>{const lt=sentDT(x);
             if(x.role==='user'){const answered=(d.messages||[]).some(a=>a.role==='agent'&&a.ref_id===x.id);
               const fresh=Date.now()-new Date(x.created_at).getTime()<180000;
-              const typing=!answered&&(x._pending||fresh)&&!readOnly()?`<div class="msg them" data-pair-reply="chat:${x.id}">${RAINY_SVG}<div class="bubble"><span class="typing">正在输入中<span class="tdots"><i>.</i><i>.</i><i>.</i></span></span></div></div>`:'';
+              const typing=!answered&&!x._queued&&(x._pending||fresh)&&!readOnly()?`<div class="msg them" data-pair-reply="chat:${x.id}">${RAINY_SVG}<div class="bubble"><span class="typing">正在输入中<span class="tdots"><i>.</i><i>.</i><i>.</i></span></span></div></div>`:'';
               const linkedMeal=((d.messages||[]).find(a=>a.kind==='meal-chat'&&a.content===x.id)||{}).ref_id||(d.meals.find(mm=>mm.source==='chat'&&mm.text===x.content)||{}).id;
-              return{t:`${lt.date} ${lt.time}`,s:x.created_at||'',i:10000+i,h:`<div class="msg me" data-pair="chat:${x.id}"${linkedMeal?` data-pair-also="meal:${linkedMeal}"`:''}${readOnly()?'':' data-swipe="1"'}><div class="bubble">${esc(x.content)}<div class="meta"><span>${lt.time}</span>${x._pending?'<span>发送中…</span>':''}${x._failed?`<span style="color:#d64541;cursor:pointer;font-weight:700" onclick="retryChat('${x.clientId}')">发送失败 · 点这里重试</span>`:''}${readOnly()?'':`<span style="cursor:pointer" onclick="delPair('chat','${x.id}',this)">删除</span>`}</div></div></div>${typing}`}}
+              return{t:`${lt.date} ${lt.time}`,s:x.created_at||'',i:10000+i,h:`<div class="msg me" data-pair="chat:${x.id}"${linkedMeal?` data-pair-also="meal:${linkedMeal}"`:''}${readOnly()?'':' data-swipe="1"'}><div class="bubble">${esc(x.content)}<div class="meta"><span>${lt.time}</span>${x._queued?'<span>排队中…</span>':x._pending?'<span>发送中…</span>':''}${x._failed?`<span style="color:#d64541;cursor:pointer;font-weight:700" onclick="retryChat('${x.clientId}')">发送失败 · 点这里重试</span>`:''}${readOnly()?'':`<span style="cursor:pointer" onclick="delPair('chat','${x.id}',this)">删除</span>`}</div></div></div>${typing}`}}
             const fresh=Date.now()-new Date(x.created_at).getTime()<120000;
             return{t:`${lt.date} ${lt.time}`,s:x.created_at||'',i:10000+i,h:`<div class="msg them"${x.ref_id?` data-pair-reply="${/^\d{4}-\d{2}-\d{2}$/.test(x.ref_id)?'weight':'chat'}:${x.ref_id}"`:''}>${RAINY_SVG}<div class="bubble"><div class="sub">${AGENT_NAME} · AI 助手</div>${fresh?`<span class="tw" data-tw="${x.id}">${esc(x.content)}</span>`:esc(x.content)}</div></div>`}})];
       return ev.sort((a,b)=>(sentMsOf({createdAt:a.s,date:a.t.slice(0,10),time:a.t.slice(11,16)})-sentMsOf({createdAt:b.s,date:b.t.slice(0,10),time:b.t.slice(11,16)}))||a.i-b.i).map(e=>e.h).join('')})()}`;
@@ -2141,16 +2234,15 @@ function recordDate(){return backfillDate||todayStr()}
 function yesterdayStr(){const d=new Date();d.setDate(d.getDate()-1);
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function exitBackfill(){backfillDate='';sessionStorage.removeItem('rainy-backfill');render();toast('好，回到今天啦')}
-async function sendText(){
+function sendText(){
   const text=captureDraft().trim();
   if(!text&&!pendingPhotos.length)return;
-  if(!beginSend('text:'+text+':'+pendingPhotos.length))return;
-  try{
-    if(pendingPhotos.length)await sendPendingPhotos(text);
-    else await sendTextInner(text);
-  }finally{endSend()}
+  if(!beginSend('text:'+text+':'+pendingPhotos.length+':'+pendingPhotos.map(p=>p.id).join(',')))return;
+  const photos=[...pendingPhotos],queued=sendBusy();
+  if(photos.length){sendPendingPhotos(text,photos,queued);return}
+  sendTextInner(text,queued);
 }
-async function sendTextInner(text){
+function sendTextInner(text,queued){
   if(backfillDate&&/补完了|补完啦|回到今天|取消补录|不补了/.test(text)){
     $('#msg').value='';draftText='';exitBackfill();return;
   }
@@ -2162,11 +2254,13 @@ async function sendTextInner(text){
   }
   const wm=text.match(/^(\d{2,3}(?:\.\d+)?)\s*(kg|公斤|千克|斤)?$/i);
   if(wm&&wm[2]&&+wm[1]>20&&+wm[1]<300){
-    await saveWeight(wm[2]==='斤'?+wm[1]/2:+wm[1],null,'chat');return;
+    const kg=wm[2]==='斤'?+wm[1]/2:+wm[1],date=recordDate();
+    window.__draftHold=true;clearDraft();window.__draftHold=false;render();
+    queueWeight(kg,date);return;
   }
   if(wm&&!wm[2]&&+wm[1]>20&&+wm[1]<300){confirmPureNumber(+wm[1],text);return}
-  if(looksLikeMealText(text))await sendMealText(text);
-  else await sendChatText(text);
+  if(looksLikeMealText(text))sendMealText(text,queued);
+  else sendChatText(text,queued);
 }
 function looksLikeMealText(text){
   /* 意图判断：只有「具体食物 + 记录意图」才记餐；
@@ -2185,29 +2279,34 @@ function looksLikeMealText(text){
   /* 纯食物名短句（如「牛肉面」）视为记录 */
   return t.length<=12&&!/(今天|昨天|明天|晚上|中午|早上)/.test(t);
 }
-async function sendChatText(text){
+function sendChatText(text,queued){
   const clientId=crypto.randomUUID();
   const m={id:'local-'+clientId,clientId,role:'user',author:'user',kind:'chat',ref_id:clientId,content:text,
-    created_at:optimisticNow(),_pending:true};
-  optimisticChats.set(clientId,m);mergeOptimistic();render();
+    created_at:optimisticNow(),_pending:true,_queued:queued===undefined?sendBusy():!!queued};
+  window.__draftHold=true;clearDraft();
+  window.__draftHold=true;clearDraft();
+  optimisticChats.set(clientId,m);mergeOptimistic();persistOutbox();render();
   const v=document.getElementById('view');if(v)requestAnimationFrame(()=>{v.scrollTop=v.scrollHeight});
   const inp=document.getElementById('msg');if(inp){inp.value='';clearDraft();document.getElementById('sendBtn')?.classList.toggle('show',pendingPhotos.length>0)}
-  await postChat(clientId);
+  window.__draftHold=false;
+  enqueueSend(()=>postChat(clientId));
 }
 async function postChat(clientId){
-  const m=optimisticChats.get(clientId);if(!m||m._sending)return;m._sending=true;m._pending=true;m._failed=false;render();startCorrectionForSupplement(m.content);
+  const m=optimisticChats.get(clientId);if(!m||m._sending)return;m._sending=true;m._queued=false;m._pending=true;m._failed=false;render();startCorrectionForSupplement(m.content);
   try{
     const res=await api('/api/chat',{method:'POST',body:JSON.stringify({text:m.content,clientId,date:recordDate(),time:timeStr(),mealType:mealTypeByHour(+shParts().hour)})});
-    if(window.__deletedClientIds&&window.__deletedClientIds.has(clientId)){optimisticChats.delete(clientId);
+    if(window.__deletedClientIds&&window.__deletedClientIds.has(clientId)){optimisticChats.delete(clientId);persistOutbox();
       if(res&&res.id)await api('/api/pair/chat/'+res.id,{method:'DELETE'}).catch(()=>{})}
     m._pending=false;m._sending=false;await loadState();
-  }catch(e){m._pending=false;m._sending=false;m._failed=true;mergeOptimistic();render();toast('没发出去，点消息重试')}
+  }catch(e){m._pending=false;m._sending=false;m._failed=true;mergeOptimistic();persistOutbox();render();toast('没发出去，点消息重试')}
 }
-function retryChat(clientId){postChat(clientId)}
-async function sendMealText(text){
-  const clientId=addOptimistic(null,text);
-  const inp=document.getElementById('msg');if(inp){inp.value='';clearDraft();document.getElementById('sendBtn')?.classList.toggle('show',pendingPhotos.length>0)}
-  await postOptimistic(clientId);
+function retryChat(clientId){const m=optimisticChats.get(clientId);if(!m||m._sending||m._queued)return;
+  m._queued=sendBusy();m._pending=true;m._failed=false;persistOutbox();render();enqueueSend(()=>postChat(clientId))}
+function sendMealText(text,queued){
+  window.__draftHold=true;clearDraft();
+  const clientId=addOptimistic(null,text,null,queued===undefined?sendBusy():!!queued);
+  window.__draftHold=false;
+  enqueueSend(()=>postOptimistic(clientId));
 }
 let pendingPureText='';
 function weightInputHours(d){
@@ -2338,7 +2437,7 @@ async function animatePairDelete(row,type,id){
   try{
     if(String(id).startsWith('local-')){
       const cid=String(id).slice(6);__deletedClientIds.add(cid);
-      optimisticMeals.delete(cid);optimisticChats.delete(cid);persistFailed();
+      optimisticMeals.delete(cid);optimisticChats.delete(cid);persistFailed();persistOutbox();
       if(S&&S.own){S.own.meals=S.own.meals.filter(x=>x.id!==id);
         S.own.messages=(S.own.messages||[]).filter(x=>x.id!==id)}
     }else{
