@@ -1805,7 +1805,7 @@ function render(){
     <input type="file" id="fileCamera" accept="image/*" capture="environment" class="hidden" onchange="sendPhotos(this)">
     <input type="file" id="fileAlbum" accept="image/*" multiple class="hidden" onchange="sendPhotos(this)">
     <div class="inputwrap">
-      <input type="text" id="msg" value="${esc(draftText)}" placeholder="${pendingPhotos.length?'说说这张照片…':backfillDate?'补录昨天：食物或体重…':'吃了什么，或和 Rainy 聊聊…'}" oninput="draftText=this.value;try{sessionStorage.setItem('rainy-draft',draftText)}catch(e){}persistOutbox();document.getElementById('sendBtn').classList.toggle('show',!!this.value.trim()||pendingPhotos.length>0)" oncompositionstart="draftComposing=true" oncompositionend="draftComposing=false;draftText=this.value;try{sessionStorage.setItem('rainy-draft',draftText)}catch(e){}persistOutbox();document.getElementById('sendBtn').classList.toggle('show',!!this.value.trim()||pendingPhotos.length>0)" onkeydown="if(event.key==='Enter'&&!draftComposing)sendText()">
+      <input type="text" id="msg" value="${esc(draftText)}" placeholder="${pendingPhotos.length?'说说这张照片…':backfillDate?'补录昨天：食物或体重…':'吃了什么，或和 Rainy 聊聊…'}" oninput="draftText=this.value;try{sessionStorage.setItem('rainy-draft',draftText)}catch(e){}persistOutbox();if(this.value.length>1000&&!window.__longToast){window.__longToast=1;toast('这条有 '+this.value.length+' 字，最多 1000 字，分开发吧，草稿给你留着')}if(this.value.length<=1000)window.__longToast=0;document.getElementById('sendBtn').classList.toggle('show',!!this.value.trim()||pendingPhotos.length>0)" oncompositionstart="draftComposing=true" oncompositionend="draftComposing=false;draftText=this.value;try{sessionStorage.setItem('rainy-draft',draftText)}catch(e){}persistOutbox();document.getElementById('sendBtn').classList.toggle('show',!!this.value.trim()||pendingPhotos.length>0)" onkeydown="if(event.key==='Enter'&&!draftComposing)sendText()">
       <button class="sendbtn${draftText.trim()||pendingPhotos.length?' show':''}" id="sendBtn" onclick="sendText()" aria-label="发送">↑</button>
     </div>
   </div></div>`:''}${bottomNavHTML()}`;
@@ -2299,16 +2299,17 @@ function renderChat(d){
       return ev.sort((a,b)=>(sentMsOf({createdAt:a.s,date:a.t.slice(0,10),time:a.t.slice(11,16)})-sentMsOf({createdAt:b.s,date:b.t.slice(0,10),time:b.t.slice(11,16)}))||a.i-b.i).map(e=>e.h).join('')})()}`;
   }).join('');
   const v=$('#view');
+  const wasNearBottom=window.__chatNearBottom!==false;
   const restorePos=()=>{if(view!=='chat'||!v)return;
     if(window.restoreChatAnchor&&restoreChatAnchor())return;
-    if(window.__chatForceBottom>Date.now()){
+    if(wasNearBottom||window.__chatForceBottom>Date.now()){
       v.scrollTop=v.scrollHeight;window.__chatScrollTop=v.scrollTop;return}
     const keep=window.__keepScrollTop!=null?window.__keepScrollTop:window.__chatScrollTop;
     if(keep!=null&&Math.abs(v.scrollTop-keep)>0.5)v.scrollTop=keep};
   requestAnimationFrame(restorePos);
   if(window.__chatForceBottom>Date.now())[120,450,900,1600].forEach(ms=>setTimeout(restorePos,ms));
   v.querySelectorAll('img').forEach(img=>{if(!img.complete)img.addEventListener('load',restorePos,{once:true})});
-  v.onscroll=()=>{if(view==='chat')window.__chatScrollTop=v.scrollTop};
+  v.onscroll=()=>{if(view==='chat'){window.__chatScrollTop=v.scrollTop;window.__chatNearBottom=v.scrollHeight-v.scrollTop-v.clientHeight<160}};
 }
 /* 补录模式=显式状态机:带内容触发不进模式(首条不吞),纯触发才进;
    模式有30分钟TTL+跨天失效,模式内明说别的日期自动退出。 */
@@ -2373,6 +2374,7 @@ function looksLikeMealText(text){
      感受/疑问/求建议/闲聊即使提到吃或食物，也走自由聊天 */
   const t=String(text||'').replace(/\s/g,'');
   if(!t)return false;
+  if(!/(吃了|喝了|吃完|喝完)/.test(t)&&/(明天|后天|大后天|下周|下星期|今晚)/.test(t)&&/(要吃|要喝|打算|计划|准备|想吃|想喝|约了|订了|去吃|去喝|聚餐)/.test(t))return false;
   const food=/(米饭|饭|面条|面|粉|粥|汤|菜|肉|鸡|鸭|鱼|虾|蟹|蛋|奶|豆|包子|饺子|馄饨|面包|蛋糕|饼干|饼|披萨|汉堡|火锅|烧烤|烤肉|炸鸡|沙拉|寿司|拉面|米线|螺蛳粉|麻辣烫|串串|香锅|牛排|意面|馒头|油条|三明治|薯条|冰淇淋|巧克力|软糖|糖果|奶糖|棒棒糖|糖|坚果|花生|瓜子|水果|苹果|香蕉|橙子|葡萄|西瓜|草莓|芒果|梨|桃|咖啡|奶茶|果汁|可乐|啤酒|红酒|酸奶|牛奶|豆浆|燕麦|玉米|红薯|土豆|豆腐|牛肉|猪肉|羊肉|海鲜|青菜|白菜|萝卜|黄瓜|番茄|南瓜|茄子|菌菇|木耳|海带)/;
   const hasFood=food.test(t);
   const qty=/(半|一|两|二|三|四|五|六|七|八|九|十|\d+(\.\d+)?)(个|碗|盘|份|杯|瓶|根|块|片|包|盒|斤|克|g|ml|毫升|勺|串|只|条|颗|粒)/i.test(t);
@@ -3142,8 +3144,10 @@ function deleteAccount(){
 }
 async function confirmDeleteAccount(){
   try{await api('/api/account',{method:'DELETE'});
-    S=null;try{localStorage.removeItem('rainy-state-v1')}catch(e){}
-    closeSheet();renderGate();boot();toast('已注销删除');
+    S=null;diaryKey='own';window.__idP=null;try{localStorage.removeItem('rainy-state-v1')}catch(e){}
+    closeSheet();renderGate();toast('已注销删除');
+    api('/api/identities',{timeout:10000}).then(d=>{identities=d.identities;identitiesLoaded=true;
+      try{localStorage.setItem('rainy-identities-v1',JSON.stringify(identities))}catch(e){}}).catch(()=>{})
   }catch(e){toast(e.message||'注销失败，再试一次')}
 }
 function logout(){/* 立刻回登录注册页，退出接口后台跑；再次登录前等它完成防清新会话 */
@@ -3179,7 +3183,7 @@ async function pollChat(){if(chatPolling||draftComposing||!S||document.visibilit
       if(v)requestAnimationFrame(()=>{if(window.restoreChatAnchor&&restoreChatAnchor())return;
         if(keepTop!=null&&Math.abs(v.scrollTop-keepTop)>0.5)v.scrollTop=keepTop});}
   }catch(e){}finally{chatPolling=false}}
-(function pollLoop(){const waiting=optimisticChats.size>0||[...optimisticMeals.values()].some(m=>m.status==='pending')||hasPendingWork();setTimeout(async()=>{await pollChat();pollLoop()},waiting?350:1000)})();
+(function pollLoop(){const waiting=optimisticChats.size>0||[...optimisticMeals.values()].some(m=>m.status==='pending')||hasPendingWork();setTimeout(async()=>{await pollChat();pollLoop()},waiting?700:2500)})();
 const twSeen=new Set(JSON.parse(sessionStorage.getItem('twSeen')||'[]'));
 function typewrite(){document.querySelectorAll('.tw').forEach(el=>{const id=el.dataset.tw;if(twSeen.has(id))return;twSeen.add(id);sessionStorage.setItem('twSeen',JSON.stringify([...twSeen]));const full=el.textContent;el.textContent='';let i=0;const t=setInterval(()=>{el.textContent=full.slice(0,++i);if(i>=full.length)clearInterval(t)},20);const card=el.closest('.analysis');if(card){card.querySelectorAll('.kcal,li,.sub').forEach((n,j)=>{n.style.opacity='0';n.style.transition='opacity .5s';setTimeout(()=>n.style.opacity='1',j*180)})}})}
 new MutationObserver(()=>typewrite()).observe(document.body,{childList:true,subtree:true});
