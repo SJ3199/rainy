@@ -8,9 +8,14 @@
 Rainy（小雨）是饮食体重记录网页的专属 Agent：用户像聊天一样发食物照片/文字/早上体重，
 Rainy 分析热量营养并回一条分析卡，或自由聊天陪伴；数据按用户隔离，长期记忆分层保存。
 
-- 国内入口（给用户）：https://sj3199.github.io/rainy/ （GitHub Pages 静态前端，国内打开快）
-- 后台/API：https://rainy.deepeed.dpdns.org （Cloudflare Worker `diet-diary`，D1 数据库 + KV 照片）
-- 本仓库 `SJ3199/rainy`：只有 Pages 前端镜像（build.sh 每小时从 Worker 拉最新前端+素材重新部署）。
+- 正式入口（唯一，给用户）：https://rainy.deepeed.dpdns.org （腾讯 EdgeOne 前端 +
+  同源代理到 Cloudflare Worker `diet-diary`，D1 数据库 + KV 照片；推送走
+  push.deepeed.dpdns.org 后端通道，页面与图片仍 rainy 一个入口）。
+- GitHub Pages 备用入口 https://sj3199.github.io/rainy/ 已于 2026-12-29 按用户确认
+  关闭部署（原 workflow 每小时 :17 抓正式站同步、2026-12-24 夜起一直失败）：
+  `.github/workflows/pages.yml` 已删除，旧页面可能仍可打开但不再更新，不要再
+  宣称它是备用入口，更不要重启用每小时抓站任务（违背零轮询铁律）。
+- 本仓库 `SJ3199/rainy`：EdgeOne 前端与交接规则（推 main 触发 EdgeOne 自动部署）。
   完整源代码在保管者本地 `~/workspace/diet-diary-web/`（src/index.js、src/gadget.js、src/index.html、agent/ 规则文件）。
 
 ## 2. 对话如何接入 Muse（核心链路）
@@ -39,6 +44,9 @@ Muse 回复/分析。** 浏览器也不轮询 Worker，全链路零轮询：
 - Muse 侧 hook `rainy-pending-realtime` 已于 2026-12-29 01:03 CST 禁用；
   **不要重新启用，不要新建任何 Muse 侧轮询 hook/cron**（含查待回复、
   查 pending、定时巡查唤醒、失败回退定时查）。
+- GitHub Pages 备用部署 workflow（每小时 :17 抓 rainy.deepeed.dpdns.org
+  同步 github.io）已于 2026-12-29 按用户确认删除关闭；不要重建任何定时
+  抓站/同步任务，正式入口只有 rainy.deepeed.dpdns.org。
 - Worker 无 cron/scheduled；`GET /api/pending-count`、`GET /api/version`、
   `POST /api/admin/patrol` 已删除。admin 手动接口（relay-retry 等）只许
   人工运维动作调用，禁止任何定时/轮询调用。
@@ -132,17 +140,17 @@ Muse 回复/分析。** 浏览器也不轮询 Worker，全链路零轮询：
 ## 7. 部署
 
 - Worker：源代码目录 `npx wrangler login` 后 `./scripts/deploy.sh`（D1+KV+secrets+绑 rainy 子域名）。
-- Pages 前端：本仓库 Actions 每小时同步；手动触发 Run workflow 亦可。
-  Pages Source 必须为 GitHub Actions（仓库 Settings → Pages）。
+- 前端：推本仓库 main 触发 EdgeOne 自动部署（build.sh 构建）。
+  GitHub Pages 备用部署已于 2026-12-29 关闭删除，不要重启用。
 - 域名 deepeed.dpdns.org 2027-12-21 到期，到期前 120 天内免费续期；
   一站一子域名（rainy./wallpaper./relay.），不要拆分页面与图片域名。
 - GitHub 入口提速（2026-12-24）：Pages SW 真缓存（rainy-gh-v6，素材 cache-first/导航秒开/warm 并行），内页视频快速版 166KB 先播高清后台替换，导航动画快速版 144KB，注册页同源不重复竞速。
-- 国内访问：用户入口用 GitHub Pages 链接；Worker 域名国内慢/抖是已知问题，
-  进一步提速需香港中转代理 API（未实施）。
+- 国内访问：用户入口只用 rainy.deepeed.dpdns.org（EdgeOne）；github.io
+  旧页不再更新，不要发给用户当入口。
 
 ## 8. 接手检查清单
 
-1. 打开两个入口确认 200；relay-status 确认 paired。
+1. 打开正式入口 rainy.deepeed.dpdns.org 确认 200；relay-status 确认 paired。
 2. 读本手册 + 源代码 `agent/REPLY-HANDOVER.md`、`agent/AGENTS.md`、`agent/SOUL.md`。
 3. 网站实测发图/发文/闲聊各一条，确认延迟、单条回复、确认计入。
 4. 确认旁聊命名 Rainy-<用户名>、无临时账号旁聊残留。
