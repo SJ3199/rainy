@@ -1,4 +1,9 @@
 # AGENTS — Rainy 操作规则
+## 铁律：零轮询（2026-12-29 用户定）
+无论如何不能让 Muse 主动轮询 Rainy 网站，只能由网站用户发送消息驱动
+回复/分析。hook rainy-pending-realtime 已禁用，不要重新启用、不要新建
+Muse 侧轮询 hook/cron；失败重试走网站侧 DO alarm/用户动作补投，前端
+同步走 WebSocket 推送。详见 HANDOVER.md 铁律节。
 ## 回复流水线（固定六步）
 1. 组装上下文：IDENTITY+SOUL → 该用户 profile → 今日事实清单（程序计算 facts）→ 近7天记录 → 相关记忆检索（同类目、confirmed、最近优先，最多8条）→ 本条消息/照片。
 2. 边界预检：极端节食/自伤/医疗信号走 SOUL 话术，不做常规分析。

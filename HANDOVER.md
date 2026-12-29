@@ -28,8 +28,64 @@ Rainy 分析热量营养并回一条分析卡，或自由聊天陪伴；数据�
 - **回复格式**：模型只回带 nonce 的单个 JSON；服务端校验 nonce、拦截占位/模板文字、
   截断条目与数值、清理链接后才落库。餐食只回一条分析卡；闲聊回自然短句。
 - **意图判断**：具体食物+记录意图才记餐；感受/疑问/愿望/闲聊走自由聊天，禁止给 0 千卡卡。
-- **兜底**：中转失败/超时自动标记 fallback，5 秒 hook 检查 `GET /api/pending-count`
-  活动令牌变化才唤醒 Agent 用 admin 接口回填；无消息时完全沉默。
+- **兜底**：中转失败由 DO alarm 退避重推、用户打开/发送时补投（见铁律节）；
+  无 hook、无巡查，Muse 不主动轮询网站。
+
+## 铁律：零轮询（2026-12-29 用户定，最高优先级）
+
+**无论如何不能让 Muse 主动轮询 Rainy 网站，只能由网站用户发送消息驱动
+Muse 回复/分析。** 浏览器也不轮询 Worker，全链路零轮询：
+
+- Muse 侧 hook `rainy-pending-realtime` 已于 2026-12-29 01:03 CST 禁用；
+  **不要重新启用，不要新建任何 Muse 侧轮询 hook/cron**（含查待回复、
+  查 pending、定时巡查唤醒、失败回退定时查）。
+- Worker 无 cron/scheduled；`GET /api/pending-count`、`GET /api/version`、
+  `POST /api/admin/patrol` 已删除。admin 手动接口（relay-retry 等）只许
+  人工运维动作调用，禁止任何定时/轮询调用。
+- 投递失败：中继 DO alarm 退避重推（30s→2m→10m→30m→1h…，最多 8 次，
+  网站侧事件）；仍失败标 failed 并推送告知，用户下次打开页面（登录/
+  identities）或发送消息时 `requeueStuck` 只查本人卡住项补投。
+- 软删定版 `finalizeDeleted` 由打开页面/进回收站/恢复等用户事件触发；
+  纯网站侧维护，不唤醒 Muse、不查待回复。恢复资格按 deletedToday 判定，
+  硬删晚一点不影响「次日不可恢复」。
+- 旁聊自动命名：Worker 无改名接口，旧办法靠 hook 对照改名已随 hook 禁用
+  停止。映射随消息事件落盘；命名只在处理该用户消息事件或人工维护时顺带
+  对照 `GET /api/admin/relay-sessions` 处理，不单独轮询、不定时查。
+  新用户旁聊标题可能暂为系统生成标题，属已知未根治项，不要宣称已自动。
+- 前端零定时拉取：对话 700ms/6s、非对话 60s、version 轮询全删。回复/
+  分析状态/数据同步走 WebSocket 推送（见下）。唯一保留的定时器：可见时
+  55 秒心跳 ping（自动应答不唤醒 DO、不拉数据）、断线重连退避、事件
+  防抖、离线发件箱退避续发（用户消息重发）、动画/键盘/toast 等 UI 定时。
+
+### 推送架构（2026-12-29 用户确认部署，SW rainy-edgeone-v61）
+
+- 选型 WebSocket Hibernation（`RainyPush` DO，每用户一个，`src/push.js`），
+  不用纯 SSE：SSE 长连接挂 DO 不能休眠，1 用户挂 24h ≈ 11,059 GB-s，
+  占免费额度 13,000 GB-s/天 的 85%；100 用户每天在线 2h ≈ 92,160 GB-s
+  超额 7 倍。Hibernation 空闲不计 duration，出站免费，入站 20:1 折算
+  DO 请求，心跳 `setWebSocketAutoResponse` 不唤醒不计费。
+- EdgeOne 免费版不支持 WebSocket（套餐对比 WebSocket 最大超时为 ✕），
+  边缘函数 fetch 反代无法升级 WS。浏览器直连 Worker 推送子域名
+  `wss://push.deepeed.dpdns.org/api/push`（Rainy 同站后端通道，不拆
+  页面/图片域名）；短期令牌 15 分钟、走 Sec-WebSocket-Protocol 不进
+  URL/日志，只在（重）连接过期时凭登录态向 `POST /api/push-token` 换新。
+  部署方式：wrangler.toml 推送子域名用 custom_domain，部署时自动建
+  橙云 DNS 记录+证书（wrangler OAuth 无 DNS 写权限）；DO migration
+  `v2-rainy-push`；`[triggers] crons=[]` 显式清空旧 patrol 排程
+  （省略 triggers 不会删旧 cron，2026-12-29 部署实测）。
+- 事件带单调 seq 落 DO 存储（保留最近 200 条）；断线重连带游标 hello，
+  服务端补发错过事件，游标太旧回 resync；前端按 seq 去重，防抖 120ms
+  拉一次 `/api/state` 对账（渲染沿用合并/滚动锚定/草稿保护逻辑）。
+  配对只读查看者一并收到 owner 事件。修改框开着/组字/删除动画/隐藏时
+  记待同步，安全时机再对账，不清输入不乱跳。
+- 照片合并窗口改事件唤醒（补充/纠正跟进事件入队即唤醒，留 800ms 收
+  第二句），不再每 500ms 查 D1。
+- 本地验证：`.shot-tools/push-check.mjs` 16/16（零轮询请求断言、推送
+  回复、连发、断线游标补发、非对话页同步、多用户不串话、回前台补发、
+  真实页面截图 `preview/push-preview.png`）；车道压测 36/36。
+- 部署顺序：Worker 先行（custom_domain 建推送 DNS+DO migration+
+  清 cron）→ 推 Git SJ3199/rainy main（EdgeOne 自动部署，SW v61）→
+  验证正式入口 https://rainy.deepeed.dpdns.org → 临时用户抽测并清理。
 
 ## 3. 重新配对（换 Muse 账号/配对失效时）
 

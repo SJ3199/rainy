@@ -3,11 +3,18 @@
 ## 架构一句话
 网站负责收消息与展示；Rainy 的大脑是外部 Agent（当前 Muse）。Agent 不常驻等待：网站有新消息才产生通知事件唤醒 Agent，处理完即结束；没消息时完全沉默。
 
-## 通知机制（事件驱动）
-- 公开轻量端点 `GET /api/pending-count` 只返回 `{count, latest, activity}`：待分析餐数、最新待分析 id、活动令牌（餐/体重/用户消息的计数与最新 id 组合）。不含任何内容、昵称或凭据。
-- 轻量通知检查（hook `rainy-pending-realtime`，5 秒一次）只比对活动令牌：图/文字/体重/补录等任何用户新消息都会改变令牌 → 唤醒 Agent；无变化 → silent，不唤醒、不汇报。
-- Agent 本体不轮询、不常驻；被唤醒后处理最新消息并回填，然后结束。
-- 前端对话页有待分析时每 3 秒刷新状态，Rainy 回复以打字机效果逐字露出，分析卡数字随文字淡入。
+## 通知机制（铁律：零轮询，2026-12-29 用户定）
+- **无论如何不能让 Muse 主动轮询 Rainy 网站，只能由网站用户发送消息驱动
+  Muse 回复/分析。** hook `rainy-pending-realtime` 已于 2026-12-29 01:03
+  CST 禁用，不要重新启用，不要新建 Muse 侧轮询 hook/cron。
+- 网站消息经 Worker 中继 DO 直接投递到每用户旁聊（事件驱动）；投递失败
+  由 DO alarm 退避重推，或用户下次打开页面/发送消息时补投。无 pending
+  轮询端点（`/api/pending-count`、`/api/version`、patrol 已删除）。
+- 前端不轮询：回复/状态/数据同步走 WebSocket 推送（RainyPush DO，
+  Hibernation），事件带 seq、断线重连游标补发。
+- Agent 本体不轮询、不常驻；只在用户消息事件到达时处理并回填。
+- 旁聊命名 `Rainy-<用户名>` 只在处理该用户消息事件或人工维护时顺带
+  对照处理，不单独轮询（Worker 无改名接口，属已知未根治项）。
 
 ## 用户区分与记忆隔离
 - 每条数据带 `user_id`；餐食、体重、设置、消息、记忆、摘要全部按 `user_id` 隔离，绝不跨用户引用。
@@ -27,7 +34,7 @@
 ## 换其他 Muse / Agent 接手
 1. 读本文件 + `agent/IDENTITY.md`、`SOUL.md`、`AGENTS.md`、`EXAMPLES.md` 与根目录 `AGENT.md`。
 2. 用快速脚本一条命令拉待分析+照片+精简上下文：`scripts/rainy-fast.sh next`；一条命令回填：`scripts/rainy-fast.sh reply <mealId> '<json>'`；普通回复 `say <userId> '<text>'`。唤醒指令保持极简，不读文档。
-3. 重建通知：任何能定时请求 URL 的机制都可——5 秒请求 `/api/pending-count`，活动令牌变化才唤醒 Agent 处理；或接大模型 API 做同步实时回复（适配层 `src/llm.js` 预留，默认关闭）。
+3. 重建通知：只能事件驱动——网站用户发送消息经中继投递唤醒 Agent；禁止任何定时请求 URL 的轮询机制（铁律）。或接大模型 API 做同步实时回复（适配层 `src/llm.js` 预留，默认关闭）。
 4. 保持体验不变：一条回复、打字机、确认才计入、记忆隔离、沉默待命。
 
 ## Admin 凭据交接

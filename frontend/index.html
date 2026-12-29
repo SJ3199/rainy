@@ -1723,9 +1723,10 @@ function runCorrections(){
     tick();
   }
 }
-function applyState(d){const oldS=S;S=d;if(oldS&&oldS.me&&d.me&&oldS.me.id!==d.me.id){for(const k in chatFromByKey)delete chatFromByKey[k];for(const k in chatHasOlderByKey)delete chatHasOlderByKey[k];if(typeof lastVersion!=='undefined')lastVersion=null}detectCorrections(oldS,S);preserveOlder(oldS,S);restoreFailed();mergeOptimistic();persistFailed();restoreOutbox();render();runCorrections();try{const s=JSON.stringify(S);if(s.length<1500000)localStorage.setItem('rainy-state-v1',s)}catch(e){}if(typeof stateSig==='function')chatSig=stateSig();
+function applyState(d){const oldS=S;S=d;if(oldS&&oldS.me&&d.me&&oldS.me.id!==d.me.id){for(const k in chatFromByKey)delete chatFromByKey[k];for(const k in chatHasOlderByKey)delete chatHasOlderByKey[k];}detectCorrections(oldS,S);preserveOlder(oldS,S);restoreFailed();mergeOptimistic();persistFailed();restoreOutbox();render();runCorrections();try{const s=JSON.stringify(S);if(s.length<1500000)localStorage.setItem('rainy-state-v1',s)}catch(e){}if(typeof stateSig==='function')chatSig=stateSig();
   const pair=new URLSearchParams(location.search).get('pair');
   if(pair){history.replaceState({},'',location.pathname);redeemPair(pair)}
+  if(d.me&&typeof startPush==='function')startPush(d.me.id);
 }
 async function loadState(){applyState(await api('/api/state'));const cf=chatFromByKey[diaryKey],d=diary();if(cf&&d&&d.windowFrom&&cf<d.windowFrom&&!window.__refreshingOlder){window.__refreshingOlder=true;try{const r=await fetchRange(cf,addDaysStr(d.windowFrom,-1));chatHasOlderByKey[diaryKey]=r.hasOlder;const v=document.getElementById('view');const top=v?v.scrollTop:null;if(top!=null)window.__keepScrollTop=top;render();setTimeout(()=>{window.__keepScrollTop=null},700)}catch(e){}finally{window.__refreshingOlder=false}}return;
 S=await api('/api/state');restoreFailed();mergeOptimistic();persistFailed();restoreOutbox();render();try{const s=JSON.stringify(S);if(s.length<1500000)localStorage.setItem('rainy-state-v1',s)}catch(e){}if(typeof stateSig==='function')chatSig=stateSig();
@@ -3143,7 +3144,7 @@ function deleteAccount(){
   $('#modal').classList.add('delete-confirm');
 }
 async function confirmDeleteAccount(){
-  try{await api('/api/account',{method:'DELETE'});
+  try{await api('/api/account',{method:'DELETE'});stopPush();pushUserId=null;
     S=null;diaryKey='own';window.__idP=null;try{localStorage.removeItem('rainy-state-v1')}catch(e){}
     closeSheet();renderGate();toast('已注销删除');
     api('/api/identities',{timeout:10000}).then(d=>{identities=d.identities;identitiesLoaded=true;
@@ -3151,39 +3152,131 @@ async function confirmDeleteAccount(){
   }catch(e){toast(e.message||'注销失败，再试一次')}
 }
 function logout(){/* 立刻回登录注册页，退出接口后台跑；再次登录前等它完成防清新会话 */
+  stopPush();pushUserId=null;
   S=null;diaryKey='own';try{localStorage.removeItem('rainy-state-v1')}catch(e){}
   closeSheet();renderGate();
   window.__logoutP=api('/api/logout',{method:'POST',body:'{}',timeout:10000}).catch(()=>{});
   api('/api/identities',{timeout:10000}).then(d=>{identities=d.identities;identitiesLoaded=true;
     try{localStorage.setItem('rainy-identities-v1',JSON.stringify(identities))}catch(e){}}).catch(()=>{})}
-setInterval(()=>{if(S&&document.visibilityState==='visible'&&view!=='chat'&&!window.__pairAnimating)loadState().catch(()=>{})},60000);
-let chatSig='',chatPolling=false;
+/* ===== 服务器推送（2026-12-29）：彻底去掉轮询 =====
+   旧版对话页 700ms/6s 查 /api/version、非对话页 60s 拉 /api/state，
+   全部删除。回复/分析状态/数据同步由服务器 WebSocket 推送事件
+   （带单调 seq）；断线重连带游标 hello，服务端补发错过的事件，
+   不丢、不重复。事件到达后防抖 120ms 拉一次 /api/state 对账，
+   渲染沿用旧合并逻辑（草稿/滚动锚定/纠正动画不变）。
+   EdgeOne 免费版不支持 WebSocket，连接直连 Worker 推送子域名，
+   短期令牌走子协议不进 URL；令牌只在（重）连接过期时凭登录态换新。
+   唯一保留的定时器是可见时 55 秒心跳 ping（自动应答不唤醒服务端、
+   不拉数据，防 NAT 断开），不是数据轮询。 */
+let chatSig='';
 function stateSig(){try{const d=diary();return JSON.stringify([d.meals.map(m=>[m.id,m.status,m.comment,m.mealType,(m.items||[]).map(i=>i.name+i.grams+i.kcal).join(',')]),(d.messages||[]).map(x=>x.id),d.weights.length])}catch(e){return ''}}
-let lastVersion=null;
-function hasPendingWork(){try{const d=diary();return correctionAnims.size>0
-  ||!!(d&&(d.meals||[]).some(m=>m.status==='pending'))}catch(e){return false}}
-async function pollChat(){if(chatPolling||draftComposing||!S||document.visibilityState!=='visible'||window.__pairAnimating||window.__loadingOlder)return;
-  if(view!=='chat'&&!hasPendingWork())return;
-  if(document.querySelector('.editgrid'))return; /* 修改框开着不重渲染，免得输入被清 */
-  chatPolling=true;
+let pushWS=null,pushUserId=null,pushToken=null,pushWsUrl=null,pushBackoff=0,
+    pushConnecting=false,pushSyncTimer=null,pushPingTimer=null,
+    pushReconnectTimer=null,pendingPushSync=false,pushSyncing=false;
+let pushCursors={};try{pushCursors=JSON.parse(localStorage.getItem('rainy-push-cursors')||'{}')||{}}catch(e){}
+function savePushCursor(){try{localStorage.setItem('rainy-push-cursors',JSON.stringify(pushCursors))}catch(e){}}
+function startPush(userId){
+  if(!userId)return;
+  if(pushUserId!==userId){stopPush();pushUserId=userId}
+  connectPush();
+}
+function stopPush(){
+  if(pushWS){try{pushWS.onclose=null;pushWS.close()}catch(e){}pushWS=null}
+  pushToken=null;pushBackoff=0;
+  clearInterval(pushPingTimer);pushPingTimer=null;
+  clearTimeout(pushReconnectTimer);pushReconnectTimer=null;
+  clearTimeout(pushSyncTimer);pushSyncTimer=null;
+}
+async function connectPush(){
+  if(pushConnecting||!S||!S.me||pushUserId!==S.me.id)return;
+  if(pushWS&&(pushWS.readyState===0||pushWS.readyState===1))return;
+  pushConnecting=true;
   try{
-    if(!readOnly()){
-      const ver=await api('/api/version');
-      if(ver.v===lastVersion)return;
-      var pendingVersion=ver.v;
+    if(!pushToken||pushToken.exp<Date.now()+30000){
+      const d=await api('/api/push-token',{method:'POST',body:'{}'});
+      pushToken={token:d.token,exp:d.expiresAt};pushWsUrl=d.wsUrl;
     }
+    const ws=new WebSocket(pushWsUrl,['rainy-push',pushToken.token]);
+    pushWS=ws;
+    ws.onopen=()=>{pushBackoff=0;
+      const cursor=(pushUserId in pushCursors)?pushCursors[pushUserId]:null;
+      ws.send(JSON.stringify({type:'hello',cursor}));
+      clearInterval(pushPingTimer);
+      pushPingTimer=setInterval(()=>{ /* 心跳：只保活，不拉数据 */
+        if(document.visibilityState==='visible'&&ws.readyState===1)ws.send('ping')},55000)};
+    ws.onmessage=e=>{
+      if(e.data==='pong')return;
+      let m;try{m=JSON.parse(e.data)}catch(_){return}
+      if(m.type==='hello-ack'){
+        if(m.first){pushCursors[pushUserId]=m.seq;savePushCursor();schedulePushSync()}
+        return}
+      if(m.type==='resync'){pushCursors[pushUserId]=m.seq;savePushCursor();schedulePushSync();return}
+      if(typeof m.seq==='number'){
+        const cur=pushCursors[pushUserId];
+        if(cur!=null&&m.seq<=cur)return; /* 已处理过，不重复渲染 */
+        pushCursors[pushUserId]=m.seq;savePushCursor();
+        schedulePushSync();
+      }};
+    ws.onclose=()=>{if(pushWS===ws)pushWS=null;clearInterval(pushPingTimer);pushPingTimer=null;
+      if(S&&S.me&&pushUserId===S.me.id)schedulePushReconnect()};
+    ws.onerror=()=>{try{ws.close()}catch(_){}};
+  }catch(e){schedulePushReconnect()}
+  finally{pushConnecting=false}
+}
+function schedulePushReconnect(){
+  if(pushReconnectTimer)return;
+  const delays=[1000,2000,5000,10000,30000];
+  const wait=delays[Math.min(pushBackoff++,delays.length-1)]+Math.random()*500;
+  pushReconnectTimer=setTimeout(()=>{pushReconnectTimer=null;
+    if(document.visibilityState==='visible')connectPush();
+    /* 页面隐藏时不空转重连，回前台由 visibilitychange 触发 */},wait);
+}
+function schedulePushSync(){
+  clearTimeout(pushSyncTimer);
+  pushSyncTimer=setTimeout(()=>{pushSyncTimer=null;pushSync()},120);
+}
+async function pushSync(){
+  if(!S||!S.me)return;
+  /* 修改框开着/组字中/成对删除动画/加载上一周/页面隐藏：先记待同步，
+     安全时机（编辑关闭、回前台、下个事件）再对账，绝不清输入、不乱跳 */
+  if(document.visibilityState!=='visible'||draftComposing||window.__pairAnimating
+     ||window.__loadingOlder||document.querySelector('.editgrid')){
+    pendingPushSync=true;return}
+  if(pushSyncing){pendingPushSync=true;return}
+  pushSyncing=true;
+  try{
     const ns=await api('/api/state');
-    if(typeof pendingVersion!=='undefined')lastVersion=pendingVersion; /* state 拉成功才消费版本，失败下轮重试 */const old=S;S=ns;detectCorrections(old,ns);preserveOlder(old,S);mergeOptimistic();const sig=stateSig();
-    if(sig!==chatSig){chatSig=sig;const inp=document.getElementById('msg');const val=inp?inp.value:draftText;draftText=val;const foc=document.activeElement===inp;
-      const v0=document.getElementById('view');
-      const keepTop=v0?v0.scrollTop:null;
+    const old=S;S=ns;detectCorrections(old,ns);preserveOlder(old,S);mergeOptimistic();
+    const sig=stateSig();
+    if(sig!==chatSig){chatSig=sig;
+      const inp=document.getElementById('msg');const val=inp?inp.value:draftText;draftText=val;
+      const foc=document.activeElement===inp;
+      const v0=document.getElementById('view');const keepTop=v0?v0.scrollTop:null;
       if(keepTop!=null)window.__chatScrollTop=keepTop;
-      render();runCorrections();const ni=document.getElementById('msg');if(ni){if(val)ni.value=val;document.getElementById('sendBtn')?.classList.toggle('show',!!val||pendingPhotos.length>0);if(foc)ni.focus()}
+      render();runCorrections();
+      const ni=document.getElementById('msg');
+      if(ni){if(val)ni.value=val;document.getElementById('sendBtn')?.classList.toggle('show',!!val||pendingPhotos.length>0);if(foc)ni.focus()}
       const v=document.getElementById('view');
       if(v)requestAnimationFrame(()=>{if(window.restoreChatAnchor&&restoreChatAnchor())return;
-        if(keepTop!=null&&Math.abs(v.scrollTop-keepTop)>0.5)v.scrollTop=keepTop});}
-  }catch(e){}finally{chatPolling=false}}
-(function pollLoop(){const waiting=optimisticChats.size>0||[...optimisticMeals.values()].some(m=>m.status==='pending')||hasPendingWork();setTimeout(async()=>{await pollChat();pollLoop()},waiting?700:6000)})();
+        if(keepTop!=null&&Math.abs(v.scrollTop-keepTop)>0.5)v.scrollTop=keepTop});
+    }
+    try{const s=JSON.stringify(S);if(s.length<1500000)localStorage.setItem('rainy-state-v1',s)}catch(e){}
+  }catch(e){pendingPushSync=true}
+  finally{pushSyncing=false;
+    if(pendingPushSync&&document.visibilityState==='visible'
+       &&!document.querySelector('.editgrid')){pendingPushSync=false;schedulePushSync()}}
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState!=='visible')return;
+  if(S&&S.me){connectPush(); /* 回前台检查连接，断了重连带游标补发 */
+    if(pendingPushSync){pendingPushSync=false;schedulePushSync()}}
+});
+window.addEventListener('online',()=>{if(S&&S.me)connectPush()});
+window.addEventListener('pageshow',e=>{if(e.persisted&&S&&S.me){connectPush();
+  if(pendingPushSync){pendingPushSync=false;schedulePushSync()}}});
+document.addEventListener('focusout',()=>{ /* 修改框关闭后补同步 */
+  if(pendingPushSync)setTimeout(()=>{if(pendingPushSync&&!document.querySelector('.editgrid')){
+    pendingPushSync=false;schedulePushSync()}},300)});
 const twSeen=new Set(JSON.parse(sessionStorage.getItem('twSeen')||'[]'));
 function typewrite(){document.querySelectorAll('.tw').forEach(el=>{const id=el.dataset.tw;if(twSeen.has(id))return;twSeen.add(id);sessionStorage.setItem('twSeen',JSON.stringify([...twSeen]));const full=el.textContent;el.textContent='';let i=0;const t=setInterval(()=>{el.textContent=full.slice(0,++i);if(i>=full.length)clearInterval(t)},20);const card=el.closest('.analysis');if(card){card.querySelectorAll('.kcal,li,.sub').forEach((n,j)=>{n.style.opacity='0';n.style.transition='opacity .5s';setTimeout(()=>n.style.opacity='1',j*180)})}})}
 new MutationObserver(()=>typewrite()).observe(document.body,{childList:true,subtree:true});
