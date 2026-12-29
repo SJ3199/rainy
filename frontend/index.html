@@ -2286,7 +2286,7 @@ function renderChat(d){
           h:mealHTML(d,m,m.status!=='pending'||(m.items&&m.items.length)||isFirst,false,st.time,
             m.status==='pending'&&!isFirst?'queued':'')}}),
         ...d.weights.filter(w=>w.source==='chat'&&weightSentDT(w).date===date).map((w,i)=>{const st=weightSentDT(w);return{t:`${st.date} ${st.time}`,s:w.created_at||'',i:5000+i,h:weightPairHTML(d,w)}}),
-        ...(d.messages||[]).filter(x=>(((x.role==='user'&&x.kind==='chat'&&!isMergedSupplement(d,x)))||((x.author==='agent'||x.author==='rainy')&&x.kind==='text'&&x.content&&!/^\d{4}-\d{2}-\d{2}$/.test(x.ref_id||'')))&&msgDT(x).date===date)
+        ...(d.messages||[]).filter(x=>(((x.role==='user'&&x.kind==='chat'&&!isMergedSupplement(d,x)))||((x.author==='agent'||x.author==='rainy')&&x.kind==='text'&&x.content&&!/^\d{4}-\d{2}-\d{2}$/.test(x.ref_id||'')&&!d.meals.some(mm=>mm.id===x.ref_id)))&&msgDT(x).date===date)
           .map((x,i)=>{const lt=sentDT(x);
             if(x.role==='user'){const answered=(d.messages||[]).some(a=>a.role==='agent'&&a.ref_id===x.id);
               const fresh=Date.now()-new Date(x.created_at).getTime()<180000;
@@ -2973,7 +2973,7 @@ function renderHistory(d){
     ${calLoadingDay===calDay?'<div class="pull-load loading"><span class="pull-spin"></span><span class="pull-text">正在加载这一天…</span></div>':''}
     ${(()=>{const ev=[...dayMeals(d,calDay).map((m,i)=>({t:m.time||'00:00',i,h:mealHTML(d,m,true,true)})),
       ...d.weights.filter(w=>w.source==='chat'&&w.date===calDay).map((w,i)=>({t:'08:00',i:5000+i,h:weightPairHTML(d,w)})),
-      ...(d.messages||[]).filter(x=>(((x.role==='user'&&x.kind==='chat'&&!isMergedSupplement(d,x)))||((x.author==='agent'||x.author==='rainy')&&x.kind==='text'&&x.content&&!/^\d{4}-\d{2}-\d{2}$/.test(x.ref_id||'')))&&msgDate(x)===calDay)
+      ...(d.messages||[]).filter(x=>(((x.role==='user'&&x.kind==='chat'&&!isMergedSupplement(d,x)))||((x.author==='agent'||x.author==='rainy')&&x.kind==='text'&&x.content&&!/^\d{4}-\d{2}-\d{2}$/.test(x.ref_id||'')&&!d.meals.some(mm=>mm.id===x.ref_id)))&&msgDate(x)===calDay)
         .map((x,i)=>{const lt={date:msgDate(x),time:msgTime(x)};
           if(x.role==='user'){const linkedMeal=((d.messages||[]).find(a=>a.kind==='meal-chat'&&a.content===x.id)||{}).ref_id;
             return{t:lt.time,s:x.created_at||'',i:10000+i,h:`<div class="msg me" data-pair="chat:${x.id}"${linkedMeal?` data-pair-also="meal:${linkedMeal}"`:''}${readOnly()?'':' data-swipe="1"'}><div class="bubble">${esc(x.content)}<div class="meta"><span>${lt.time}</span>${readOnly()?'':`<span style="cursor:pointer" onclick="delPair('chat','${x.id}',this)">删除</span>`}</div></div></div>`}}
